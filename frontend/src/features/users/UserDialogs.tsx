@@ -1,15 +1,14 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Autocomplete, Box, Button, Checkbox, Chip, CircularProgress, Dialog, DialogActions, DialogContent, FormControlLabel, FormGroup, FormHelperText, Radio, RadioGroup, Stack, Switch, TextField, Typography } from '@mui/material';
+import { Autocomplete, Box, Button, Checkbox, CircularProgress, Dialog, DialogActions, DialogContent, FormControlLabel, FormGroup, FormHelperText, Radio, RadioGroup, Stack, Switch, TextField, Typography } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
-import type { AppUser, PermissionDto, RoleDto } from '@/api/adminTypes';
+import type { AppUser, RoleDto } from '@/api/adminTypes';
 import { companiesApi, usersApi } from '@/api/adminEndpoints';
 import { DialogHeader } from '@/components/common/Dialogs';
 import { applyServerErrors, useApiMutation } from '@/hooks/useApiMutation';
 import { useAuthStore } from '@/stores/auth';
-import { humanize } from '@/utils/format';
 
 const strongPassword = z
   .string()
@@ -42,7 +41,6 @@ type UserForm = z.infer<ReturnType<typeof userSchema>>;
 export function UserFormDialog({ open, user, roles, onClose }: { open: boolean; user: AppUser | null; roles: RoleDto[]; onClose: () => void }) {
   const creating = !user;
   const me = useAuthStore((s) => s.user);
-  const iAmSuper = me?.roles.some((r) => r.code === 'SUPER_ADMIN') ?? false;
   const iHaveAll = me?.companyScope === 'ALL';
   const companies = useQuery({ queryKey: ['companies', 'all'], queryFn: () => companiesApi.list({ pageSize: 100, sort: 'name', order: 'asc' }), enabled: open });
 
@@ -52,7 +50,7 @@ export function UserFormDialog({ open, user, roles, onClose }: { open: boolean; 
       email: user?.email ?? '',
       fullName: user?.fullName ?? '',
       password: '',
-      roles: user?.roles.map((r) => r.code) ?? ['VIEWER'],
+      roles: user?.roles.map((r) => r.code) ?? ['USER'],
       companyScope: user?.companyScope ?? 'ASSIGNED',
       companyIds: user?.companies.map((c) => c.id) ?? [],
       isActive: user?.isActive ?? true,
@@ -91,7 +89,6 @@ export function UserFormDialog({ open, user, roles, onClose }: { open: boolean; 
                       <FormControlLabel
                         key={r.code}
                         label={r.name}
-                        disabled={r.code === 'SUPER_ADMIN' && !iAmSuper}
                         control={<Checkbox checked={field.value.includes(r.code)} onChange={(e) => field.onChange(e.target.checked ? [...field.value, r.code] : field.value.filter((c) => c !== r.code))} />}
                       />
                     ))}
@@ -186,78 +183,3 @@ export function PasswordResetDialog({ user, onClose }: { user: AppUser | null; o
   );
 }
 
-export function RoleEditorDialog({ role, permissions, open, onClose }: { role: RoleDto | null; permissions: PermissionDto[]; open: boolean; onClose: () => void }) {
-  const creating = !role;
-  const [code, setCode] = useState('');
-  const [name, setName] = useState(role?.name ?? '');
-  const [description, setDescription] = useState(role?.description ?? '');
-  const [selected, setSelected] = useState<string[]>(role?.permissions ?? []);
-  const modules = [...new Set(permissions.map((p) => p.module))];
-
-  const save = useApiMutation(
-    () => (creating ? usersApi.createRole({ code, name, description: description || null, permissions: selected }) : usersApi.updateRole(role.id, { name, description: description || null, permissions: selected })),
-    { success: creating ? 'Role created' : 'Role permissions saved', invalidate: [['roles'], ['users']], onSuccess: onClose },
-  );
-  const toggle = (code: string) => setSelected((s) => (s.includes(code) ? s.filter((c) => c !== code) : [...s, code]));
-  const codeValid = /^[A-Za-z][A-Za-z0-9_]{2,63}$/.test(code);
-
-  return (
-    <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
-      <DialogHeader title={creating ? 'Create role' : `Permissions · ${role.name}`} subtitle={`${selected.length} of ${permissions.length} permissions granted`} onClose={onClose} />
-      <DialogContent>
-        <Stack spacing={2.5} sx={{ pt: 1 }}>
-          <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: creating ? '1fr 1fr' : '1fr' } }}>
-            {creating && <TextField label="Role code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} error={code.length > 0 && !codeValid} helperText="e.g. AUDITOR" />}
-            <TextField label="Role name" value={name} onChange={(e) => setName(e.target.value)} />
-            <TextField label="Description" value={description} onChange={(e) => setDescription(e.target.value)} sx={{ gridColumn: '1 / -1' }} />
-          </Box>
-          <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', md: 'repeat(3, 1fr)' } }}>
-            {modules.map((m) => {
-              const perms = permissions.filter((p) => p.module === m);
-              const all = perms.every((p) => selected.includes(p.code));
-              return (
-                <Box key={m} sx={{ p: 1.5, borderRadius: 3, border: (t) => `1px solid ${t.palette.divider}` }}>
-                  <FormControlLabel
-                    label={<Typography variant="subtitle2">{humanize(m)}</Typography>}
-                    control={
-                      <Checkbox
-                        checked={all}
-                        indeterminate={!all && perms.some((p) => selected.includes(p.code))}
-                        onChange={() => setSelected((s) => (all ? s.filter((c) => !perms.some((p) => p.code === c)) : [...new Set([...s, ...perms.map((p) => p.code)])]))}
-                      />
-                    }
-                  />
-                  {perms.map((p) => (
-                    <FormControlLabel
-                      key={p.code}
-                      sx={{ display: 'flex', ml: 2 }}
-                      label={
-                        <Typography variant="body2" title={p.code}>
-                          {p.description ?? p.code}
-                        </Typography>
-                      }
-                      control={<Checkbox size="small" checked={selected.includes(p.code)} onChange={() => toggle(p.code)} />}
-                    />
-                  ))}
-                </Box>
-              );
-            })}
-          </Box>
-        </Stack>
-      </DialogContent>
-      <DialogActions sx={{ p: 2.5, justifyContent: 'space-between' }}>
-        <Stack direction="row" spacing={0.5}>
-          {selected.length === 0 && <Chip size="small" color="warning" label="No permissions selected" />}
-        </Stack>
-        <Stack direction="row" spacing={1}>
-          <Button color="inherit" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button variant="contained" disabled={save.isPending || name.trim().length < 2 || (creating && !codeValid)} onClick={() => save.mutate(undefined)}>
-            {creating ? 'Create role' : 'Save permissions'}
-          </Button>
-        </Stack>
-      </DialogActions>
-    </Dialog>
-  );
-}

@@ -36,7 +36,7 @@ const schema = z
   })
   .superRefine((v, ctx) => {
     if (v.integrationMode === 'API') {
-      if (!/^https:\/\/.+/.test(v.apiEndpoint)) ctx.addIssue({ code: 'custom', path: ['apiEndpoint'], message: 'Enter the HTTPS Kissflow API endpoint' });
+      if (!/^https:\/\/.+/.test(v.apiEndpoint)) ctx.addIssue({ code: 'custom', path: ['apiEndpoint'], message: 'Enter the HTTPS source API endpoint' });
       if (v.authMethod === 'API_KEY' && (!v.apiKeyId || !v.apiKeySecret)) ctx.addIssue({ code: 'custom', path: ['apiKeySecret'], message: 'Access key ID and secret are required' });
       if (v.authMethod === 'BEARER_TOKEN' && !v.bearerToken) ctx.addIssue({ code: 'custom', path: ['bearerToken'], message: 'Bearer token is required' });
     }
@@ -47,7 +47,7 @@ const schema = z
   });
 type FormValues = z.infer<typeof schema>;
 
-const STEPS = ['Basics', 'Kissflow', 'Integration', 'Companies', 'Review'] as const;
+const STEPS = ['Basics', 'Source', 'Integration', 'Companies', 'Review'] as const;
 const STEP_FIELDS: (keyof FormValues)[][] = [
   ['name', 'code', 'description', 'applicationType'],
   ['kissflowAccount', 'kissflowAppId', 'kissflowProcessId', 'defaultVoucherKind'],
@@ -156,7 +156,7 @@ export function ApplicationWizard({ open, onClose, onCreated }: { open: boolean;
 
   return (
     <Dialog open={open} onClose={create.isPending ? undefined : close} maxWidth="md" fullWidth>
-      <DialogHeader title="Add application" subtitle="Register a Kissflow application and connect it to your group companies." onClose={close} />
+      <DialogHeader title="Add application" subtitle="Register a source application and connect it to your group companies." onClose={close} />
       <Box sx={{ px: 3, pb: 1 }}>
         <Stepper activeStep={step} alternativeLabel>
           {STEPS.map((s) => (
@@ -215,8 +215,8 @@ export function ApplicationWizard({ open, onClose, onCreated }: { open: boolean;
 
             {step === 1 && (
               <Box sx={{ display: 'grid', gap: 2.5, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, pt: 1 }}>
-                <TextField {...register('kissflowAccount')} label="Kissflow account / workspace" helperText="e.g. your-company (from your-company.kissflow.com)" />
-                <TextField {...register('kissflowAppId')} label="Kissflow application ID" helperText="e.g. EMS_001_A00" />
+                <TextField {...register('kissflowAccount')} label="Source account / workspace" helperText="Optional account or workspace name from the source system" />
+                <TextField {...register('kissflowAppId')} label="Source application ID" helperText="Optional id from the source system, e.g. EMS_001" />
                 <TextField {...register('kissflowProcessId')} label="Process / flow ID" helperText="Optional" />
                 <Controller
                   name="defaultVoucherKind"
@@ -282,7 +282,7 @@ export function ApplicationWizard({ open, onClose, onCreated }: { open: boolean;
                 )}
                 {values.integrationMode === 'API' && (
                   <Box sx={{ display: 'grid', gap: 2.5, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' } }}>
-                    <TextField {...register('apiEndpoint')} label="Kissflow API endpoint" placeholder="https://your-company.kissflow.com/process/2/..." error={!!errors.apiEndpoint} helperText={errors.apiEndpoint?.message} sx={{ gridColumn: '1 / -1' }} />
+                    <TextField {...register('apiEndpoint')} label="Source API endpoint" placeholder="https://api.example.com/expenses" error={!!errors.apiEndpoint} helperText={errors.apiEndpoint?.message} sx={{ gridColumn: '1 / -1' }} />
                     {values.authMethod === 'API_KEY' ? (
                       <>
                         <TextField {...register('apiKeyId')} label="Access key ID" autoComplete="off" />
@@ -304,7 +304,7 @@ export function ApplicationWizard({ open, onClose, onCreated }: { open: boolean;
             {step === 3 && (
               <Stack spacing={1} sx={{ pt: 1 }}>
                 <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                  Select the companies this application posts into. The <b>source company key</b> is the value in the Kissflow payload (for example the entity field) that identifies each company.
+                  Select the companies this application posts into. The <b>source company key</b> is the value in the source payload (for example the entity field) that identifies each company.
                 </Typography>
                 {companies.isLoading && <CircularProgress size={24} />}
                 {!companies.isLoading && fields.length === 0 && <Alert severity="warning">No active companies yet. You can connect companies later from the application page.</Alert>}
@@ -347,7 +347,7 @@ export function ApplicationWizard({ open, onClose, onCreated }: { open: boolean;
                     <b>Integration:</b> {MODE_LABELS[values.integrationMode ?? 'WEBHOOK'].label} · {AUTH_LABELS[values.authMethod ?? 'NONE']}
                   </Typography>
                   <Typography variant="body2">
-                    <b>Kissflow app:</b> {values.kissflowAppId || '-'}
+                    <b>Source app:</b> {values.kissflowAppId || '-'}
                   </Typography>
                   <Typography variant="body2">
                     <b>Default voucher:</b> {values.defaultVoucherKind ? VOUCHER_KIND_LABELS[values.defaultVoucherKind as VoucherKind] : '-'}

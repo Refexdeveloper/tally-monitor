@@ -11,7 +11,7 @@ export function assertAllowedKissflowUrl(raw: string) {
   const url = new URL(raw);
   const host = url.hostname.toLowerCase();
   const allowed = url.protocol === 'https:' && !net.isIP(host) && env.kissflowAllowedHosts.some((s) => host === s || host.endsWith(`.${s}`));
-  if (!allowed) throw new ApiError(422, 'HOST_NOT_ALLOWED', `Host ${host} is not in the allowed Kissflow hosts (${env.kissflowAllowedHosts.join(', ')})`);
+  if (!allowed) throw new ApiError(422, 'HOST_NOT_ALLOWED', `Host ${host} is not in the allowed source hosts (${env.kissflowAllowedHosts.join(', ')})`);
   return url;
 }
 

@@ -60,11 +60,11 @@ type CatalogEntry = {
 
 export const CATALOG: CatalogEntry[] = [
   { key: 'company-expenses', title: 'Company-wise expense', description: 'Expenses grouped by company: count and total amount.', supportsApplication: true, dateFieldLabel: 'Expense date' },
-  { key: 'application-expenses', title: 'Application-wise expense', description: 'Expenses grouped by Kissflow application.', supportsApplication: true, dateFieldLabel: 'Expense date' },
+  { key: 'application-expenses', title: 'Application-wise expense', description: 'Expenses grouped by source application.', supportsApplication: true, dateFieldLabel: 'Expense date' },
   { key: 'payment-vouchers', title: 'Payment voucher', description: 'Posted vouchers with type, number, reference and amount.', supportsApplication: true, dateFieldLabel: 'Voucher date' },
   { key: 'posting-success', title: 'Posting success', description: 'Jobs that posted successfully, with Tally verification details.', supportsApplication: true, dateFieldLabel: 'Posted at' },
   { key: 'failed-transactions', title: 'Failed transaction', description: 'Failed, dead-letter and Tally-rejected jobs.', supportsApplication: true, dateFieldLabel: 'Updated at' },
-  { key: 'pending-queue', title: 'Pending queue', description: 'Open queue items waiting for mapping, masters, approval or posting.', supportsApplication: true, dateFieldLabel: 'Created at' },
+  { key: 'pending-queue', title: 'Pending queue', description: 'Open queue items waiting for mapping, ledgers or posting.', supportsApplication: true, dateFieldLabel: 'Created at' },
   { key: 'missing-ledgers', title: 'Missing ledger', description: 'Mapped or configured ledgers that are not active in Tally masters.', supportsApplication: false, dateFieldLabel: 'N/A' },
   { key: 'ledger-mappings', title: 'Ledger mapping', description: 'Category → Tally ledger mappings with application scope.', supportsApplication: true, dateFieldLabel: 'Updated at' },
   { key: 'monthly-expenses', title: 'Monthly expense', description: 'Expense count and amount by calendar month.', supportsApplication: true, dateFieldLabel: 'Expense date' },

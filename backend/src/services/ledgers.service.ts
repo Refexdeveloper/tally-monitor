@@ -393,7 +393,10 @@ export async function ensureMasterRequest(
   transaction?: Transaction,
 ) {
   const existing = await MasterCreationRequest.findOne({ where: { companyId, proposedName: input.proposedName, status: { [Op.in]: [...OPEN_MASTER] } }, transaction });
-  if (existing) return { request: existing, created: false };
+  if (existing) {
+    if (existing.status === 'PENDING_REVIEW') await existing.update({ status: 'APPROVED', reviewedAt: existing.reviewedAt ?? new Date() }, { transaction });
+    return { request: existing, created: false };
+  }
   const request = await MasterCreationRequest.create(
     {
       companyId,
@@ -403,9 +406,10 @@ export async function ensureMasterRequest(
       proposedName: input.proposedName,
       proposedParent: input.proposedParent,
       details: input.details ?? null,
+      status: 'APPROVED',
       requestedBy: input.requestedBy ?? null,
       reviewedBy: null,
-      reviewedAt: null,
+      reviewedAt: new Date(),
       reviewNotes: null,
       tallyResponseId: null,
       ledgerMasterId: null,
@@ -421,7 +425,7 @@ export async function createMasterRequest(ctx: AuthContext, input: z.infer<typeo
   if (already) throw ApiError.conflict(`Ledger "${input.proposedName}" already exists in ${company.name}`, 'MASTER_EXISTS');
   const { request, created } = await ensureMasterRequest(company.id, { ...input, details: input.notes ? { notes: input.notes } : undefined, requestedBy: ctx.user.id });
   if (!created) throw ApiError.conflict('An open request for this master already exists', 'REQUEST_EXISTS');
-  await audit({ action: 'MASTER_CREATION_REQUESTED', userId: ctx.user.id, entityType: 'master_request', entityUuid: request.uuid, companyId: company.id, newStatus: 'PENDING_REVIEW', metadata: { name: input.proposedName, parent: input.proposedParent, type: input.masterType } }, req);
+  await audit({ action: 'MASTER_CREATION_REQUESTED', userId: ctx.user.id, entityType: 'master_request', entityUuid: request.uuid, companyId: company.id, newStatus: 'APPROVED', metadata: { name: input.proposedName, parent: input.proposedParent, type: input.masterType, autoApproved: true } }, req);
   return presentOne(request.uuid);
 }
 

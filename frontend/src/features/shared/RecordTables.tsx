@@ -70,7 +70,7 @@ export function ExpensesTable({ scope, hideCompany, hideApplication }: { scope: 
       onSortChange={list.setSort}
       onRowClick={(e) => navigate(`/expenses/${e.id}`)}
       emptyTitle="No expenses yet"
-      emptyText="Expenses received from Kissflow will appear here."
+      emptyText="Expenses received from source applications will appear here."
       toolbar={
         <SearchToolbar value={list.params.search ?? ''} onChange={list.setSearch} placeholder="Search request, employee or category">
           <StatusFilter value={list.params.status as string | undefined} onChange={(status) => list.set({ status })} />

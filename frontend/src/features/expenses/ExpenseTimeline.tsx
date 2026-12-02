@@ -5,33 +5,32 @@ import { Check, X } from 'lucide-react';
 import type { JobStatus } from '@/api/types';
 import { JOB_STATUS_META } from '@/config/status';
 
-const STAGES = ['Received', 'Validated', 'Awaiting Approval', 'Queued', 'Processing', 'Posted'] as const;
+const STAGES = ['Received', 'Queued', 'Processing', 'Posted'] as const;
 
-/** Maps a processing status onto the six-stage journey; alternate statuses mark the stage where they occur. */
+/** Maps a processing status onto Received → Queued → Processing → Posted. */
 function position(status: JobStatus): { index: number; alternate: boolean } {
   switch (status) {
     case 'RECEIVED':
-      return { index: 0, alternate: false };
     case 'VALIDATING':
-      return { index: 1, alternate: false };
+      return { index: 0, alternate: false };
     case 'VALIDATION_FAILED':
     case 'MAPPING_REQUIRED':
     case 'MASTER_CREATION_REQUIRED':
-      return { index: 1, alternate: true };
     case 'AWAITING_APPROVAL':
-      return { index: 2, alternate: false };
+      return { index: 0, alternate: true };
     case 'READY_TO_POST':
+      return { index: 1, alternate: false };
     case 'RETRY_PENDING':
-      return { index: 3, alternate: status === 'RETRY_PENDING' };
+      return { index: 1, alternate: true };
     case 'PROCESSING':
-      return { index: 4, alternate: false };
+      return { index: 2, alternate: false };
     case 'FAILED':
     case 'RECONCILIATION_REQUIRED':
-      return { index: 4, alternate: true };
-    case 'POSTED':
-      return { index: 5, alternate: false };
-    case 'CANCELLED':
       return { index: 2, alternate: true };
+    case 'POSTED':
+      return { index: 3, alternate: false };
+    case 'CANCELLED':
+      return { index: 1, alternate: true };
   }
 }
 
@@ -44,7 +43,7 @@ export function ExpenseTimeline({ status }: { status: JobStatus }) {
 
   return (
     <Box sx={{ overflowX: 'auto', py: 1 }}>
-      <Stack direction="row" sx={{ alignItems: 'flex-start', minWidth: 640 }}>
+      <Stack direction="row" sx={{ alignItems: 'flex-start', minWidth: 480 }}>
         {STAGES.map((label, i) => {
           const complete = i < index || (done && i === index);
           const current = i === index && !done;

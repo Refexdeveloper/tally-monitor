@@ -89,7 +89,7 @@ export function ApplicationsPage() {
       <PageHeader
         icon={<IconTile icon={AppWindow} color={brand.indigo.main} size={52} />}
         title="Applications"
-        subtitle={q.data ? `${formatNumber(q.data.meta.total)} Kissflow applications` : 'Kissflow applications integrated with Tally Monitor'}
+        subtitle={q.data ? `${formatNumber(q.data.meta.total)} source applications` : 'Source applications integrated with Tally Monitor'}
         actions={
           canManage && (
             <Button variant="contained" startIcon={<Plus size={18} />} onClick={() => setWizard(true)}>
@@ -99,7 +99,7 @@ export function ApplicationsPage() {
         }
       />
       <Card sx={{ mb: 3 }}>
-        <SearchToolbar value={list.params.search ?? ''} onChange={list.setSearch} placeholder="Search name, code or Kissflow app ID">
+        <SearchToolbar value={list.params.search ?? ''} onChange={list.setSearch} placeholder="Search name, code or source app ID">
           <TextField select size="small" label="Status" value={list.params.status} onChange={(e) => list.set({ status: e.target.value })} sx={{ minWidth: 140 }}>
             <MenuItem value="all">All</MenuItem>
             <MenuItem value="ACTIVE">Active</MenuItem>
@@ -127,7 +127,7 @@ export function ApplicationsPage() {
         <Card>
           <EmptyState
             title={list.params.search ? 'No matching applications' : 'No applications yet'}
-            description={list.params.search ? 'Try a different search or filter.' : 'Register a Kissflow application to start receiving expenses.'}
+            description={list.params.search ? 'Try a different search or filter.' : 'Register a source application to start receiving expenses.'}
             action={
               canManage && !list.params.search ? (
                 <Button variant="contained" startIcon={<Plus size={18} />} onClick={() => setWizard(true)}>
@@ -164,7 +164,7 @@ export function ApplicationsPage() {
       <SecretDialog
         open={Boolean(secret)}
         title="Webhook credentials"
-        description={`Configure the Kissflow integration for ${secret?.app.name} with this URL and secret.`}
+        description={`Configure the source application ${secret?.app.name} with this URL and secret.`}
         fields={secret ? [{ label: 'Webhook URL', value: secret.app.webhookUrl ?? '' }, { label: secret.app.authMethod === 'HMAC_SHA256' ? 'HMAC signing secret' : 'Bearer token', value: secret.secret, secret: true }] : []}
         onClose={() => {
           const id = secret?.app.id;

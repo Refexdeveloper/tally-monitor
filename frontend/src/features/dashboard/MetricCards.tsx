@@ -1,7 +1,7 @@
 import { Box, Card, LinearProgress, Skeleton, Stack, Typography } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
 import { motion, useReducedMotion } from 'framer-motion';
-import { AppWindow, Building2, CircleCheckBig, ClipboardClock, Cog, Hourglass, type LucideIcon, ReceiptText, TrendingDown, TrendingUp, TriangleAlert } from 'lucide-react';
+import { AppWindow, BookPlus, Building2, CircleCheckBig, Cog, Hourglass, type LucideIcon, ReceiptText, TrendingDown, TrendingUp, TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { DashboardOverview, DailyPoint } from '@/api/types';
 import { IconTile } from '@/components/common/IconTile';
@@ -195,12 +195,12 @@ export function MetricCards({ data, loading }: { data?: DashboardOverview; loadi
       footer: jobs.needsAttention ? `+${formatNumber(jobs.needsAttention)} blocked by validation` : 'Failed attempts, last 14 days',
     },
     {
-      key: 'approval',
-      label: 'Pending Finance Approval',
-      value: jobs.awaitingApproval,
-      icon: ClipboardClock,
+      key: 'ledgers',
+      label: 'Ledgers to create',
+      value: data.masterRequestsPending,
+      icon: BookPlus,
       color: '#EC4899',
-      progress: { value: pct(jobs.awaitingApproval, jobs.total), label: `${formatNumber(data.masterRequestsPending)} master requests awaiting review` },
+      footer: data.masterRequestsPending ? 'Waiting on the Bridge Agent' : 'No ledgers waiting to be created',
     },
   ];
 

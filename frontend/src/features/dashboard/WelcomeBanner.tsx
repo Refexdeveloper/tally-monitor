@@ -21,9 +21,8 @@ export function WelcomeBanner({ overview }: { overview?: DashboardOverview }) {
 
   let summary = 'Loading your integration summary...';
   if (overview) {
-    const { awaitingApproval, failed, needsAttention } = overview.jobs;
+    const { failed, needsAttention } = overview.jobs;
     const parts = [
-      awaitingApproval && `${formatNumber(awaitingApproval)} awaiting Finance approval`,
       failed && `${formatNumber(failed)} failed`,
       needsAttention && `${formatNumber(needsAttention)} blocked by validation or mapping`,
     ].filter(Boolean);
@@ -31,7 +30,7 @@ export function WelcomeBanner({ overview }: { overview?: DashboardOverview }) {
       ? `Your queue has ${parts.join(', ')}. Let's keep every company's books in sync.`
       : overview.jobs.total
         ? 'Everything is flowing smoothly. No jobs need your attention right now.'
-        : 'No transactions yet. Connect a Kissflow application to start receiving expenses.';
+        : 'No transactions yet. Connect a source application to start receiving expenses.';
   }
 
   return (

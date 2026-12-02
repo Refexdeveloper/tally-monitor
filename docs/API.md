@@ -166,7 +166,7 @@ Webhook authentication contract (enforced by the Phase 3 receiver): HMAC-SHA256 
 | PUT | `/roles/:id` | `users.manage` | Replace permissions; the Super Admin role is immutable |
 | DELETE | `/roles/:id` | `users.manage` | Custom roles only, when unassigned |
 | GET | `/settings` | `settings.view` | Validated settings plus read-only environment security policy |
-| PUT | `/settings/:key` | `settings.manage` | `{ value }`, validated per key. `posting.require_finance_approval` and `masters.allow_auto_creation` are locked |
+| PUT | `/settings/:key` | `settings.manage` | `{ value }`, validated per key. Admin only |
 
 ## Read-only records (Phase 2, full modules in Phases 3 and 5)
 
@@ -227,18 +227,16 @@ All are company-specific: pass `companyId`; other companies' records return `404
 | POST | `/ledger-mappings` | `ledgers.manage` | `{ companyId, applicationId?, sourceCategory, tallyLedgerName, costCentre?, isActive? }`; unique per company, application scope and category. Application-scoped mappings override company-wide ones |
 | PUT / DELETE | `/ledger-mappings/:id` | `ledgers.manage` | Audited with before/after |
 | GET | `/master-requests` | `ledgers.view` | `companyId?`, `status` (`open` default, or a specific status, or `all`) |
-| POST | `/master-requests` | `masters.request` | `{ companyId, masterType, proposedName, proposedParent, notes? }`; refused if the ledger exists or an open request exists |
+| POST | `/master-requests` | `masters.request` | `{ companyId, masterType, proposedName, proposedParent, notes? }`. Created already `APPROVED` for the Bridge Agent. Refused if the ledger exists or an open request exists |
 | PUT | `/master-requests/:id` | `masters.request` | Edit name/group while `PENDING_REVIEW` |
-| POST | `/master-requests/:id/approve` | `masters.approve` | Requester cannot approve their own request |
-| POST | `/master-requests/:id/reject` | `masters.approve` | `{ notes }` required |
-| POST | `/master-requests/:id/mark-created` | `masters.approve` | Only from `APPROVED`. Registers the ledger (`source: MASTER_REQUEST`, unverified until the Bridge Agent reads it back) |
+| POST | `/master-requests/:id/mark-created` | `ledgers.manage` | Only from `APPROVED`. Registers the ledger (`source: MASTER_REQUEST`, unverified until the Bridge Agent reads it back) |
 
 ## Vouchers (Phase 4)
 
 | Method | Path | Permission | Notes |
 |---|---|---|---|
 | GET | `/voucher-configurations` | `vouchers.view` | `companyId`; includes usage and which applications default to it |
-| POST | `/voucher-configurations` | `vouchers.manage` | Kind (`PAYMENT`, `JOURNAL`, `RECEIPT`, `CONTRA`, `PURCHASE`), Tally voucher type name, numbering (`TALLY_AUTO`, `SOURCE_REFERENCE`, `TEMPLATE`), debit rule (`LEDGER_MAPPING`/`FIXED`), credit rule (`FIXED`/`EMPLOYEE_LEDGER`/`VENDOR_LEDGER`), party rule, tax rule, narration and reference templates, cost centre and bill allocation flags, approval policy (`ALWAYS` or `ABOVE_THRESHOLD` + amount; "no approval" is refused) |
+| POST | `/voucher-configurations` | `vouchers.manage` | Kind (`PAYMENT`, `JOURNAL`, `RECEIPT`, `CONTRA`, `PURCHASE`), Tally voucher type name, numbering (`TALLY_AUTO`, `SOURCE_REFERENCE`, `TEMPLATE`), debit rule (`LEDGER_MAPPING`/`FIXED`), credit rule (`FIXED`/`EMPLOYEE_LEDGER`/`VENDOR_LEDGER`), party rule, tax rule, narration and reference templates, cost centre and bill allocation flags. Approval policy is stored as `NEVER` |
 | PUT | `/voucher-configurations/:id` | `vouchers.manage` | Partial update |
 | GET | `/voucher-mappings` | `vouchers.view` | Routing rules: application (+ optional category) → configuration |
 | POST / PUT / DELETE | `/voucher-mappings[/:id]` | `vouchers.manage` | `{ companyId, applicationId, expenseCategory?, voucherConfigurationId, priority, isActive }` |
@@ -251,7 +249,7 @@ Configuration resolution for an expense: category rule → application-wide rule
 | Method | Path | Permission | Notes |
 |---|---|---|---|
 | GET | `/expenses/:id/voucher-preview` | `expenses.view` | Dry run: entries (ledger/debit/credit, cost centre, bill reference), totals, `balanced`, narration, reference, party, voucher number, `approvalRequired`, issues, required masters, `outcome`, configuration source |
-| POST | `/expenses/:id/validate` | `jobs.manage` | Runs the engine under a row lock and moves the job through the state machine: `MAPPING_REQUIRED`, `MASTER_CREATION_REQUIRED` (auto-raises deduplicated master requests), `VALIDATION_FAILED`, `AWAITING_APPROVAL` or `READY_TO_POST`. Stores the voucher draft and resolved ledgers, resets any earlier approval, audits `EXPENSE_VALIDATED`. Refused (`409`) for processing, posted, cancelled or reconciliation jobs |
+| POST | `/expenses/:id/validate` | `jobs.manage` | Runs the engine under a row lock and moves the job through the state machine: `MAPPING_REQUIRED`, `MASTER_CREATION_REQUIRED` (auto-raises deduplicated master requests, already approved for the agent), `VALIDATION_FAILED` or `READY_TO_POST`. Stores the voucher draft and resolved ledgers, audits `EXPENSE_VALIDATED`. Refused (`409`) for processing, posted, cancelled or reconciliation jobs |
 | POST | `/companies/:id/revalidate` | `jobs.manage` | Revalidates up to 500 blocked jobs (received, validation failed, mapping or master required) and returns counts by outcome |
 
 The product brief's `POST /vouchers/:id/validate` corresponds to `POST /expenses/:id/validate` (a voucher does not exist until it is posted). Posting (`/vouchers/:id/post`) arrives with the queue engine and Bridge Agent.
@@ -263,15 +261,12 @@ The product brief's `POST /vouchers/:id/validate` corresponds to `POST /expenses
 | GET | `/jobs` | `jobs.view` | Filters: `companyId`, `applicationId`, `status`, `statusGroup` (`open`, `attention`, `all`), `paused`, `deadLetter`, `search`; sort `createdAt`, `updatedAt`, `priority`, `attempts` |
 | GET | `/jobs/summary` | `jobs.view` | Counts by status, paused, dead letter |
 | GET | `/jobs/worker-status` | `jobs.view` | Worker lease owner, heartbeat, last-tick stats and queue settings |
-| GET | `/jobs/:id` | `jobs.view` | Voucher draft, approval (incl. whether its hash still matches), lock, attempts, Tally responses, audit timeline, payloads |
-| POST | `/jobs/:id/approve` | `jobs.approve` | Only `AWAITING_APPROVAL` with a balanced draft; stores the draft's SHA-256. Users cannot approve transactions they imported manually |
-| POST | `/jobs/bulk-approve` | `jobs.approve` | `{ jobIds[], notes? }`; per-job results |
-| POST | `/jobs/:id/reject` | `jobs.approve` | `{ reason }` → `CANCELLED` |
-| POST | `/jobs/:id/cancel` | `jobs.manage` | `{ reason }`; refused for `PROCESSING` and `RECONCILIATION_REQUIRED` |
+| GET | `/jobs/:id` | `jobs.view` | Voucher draft, lock, attempts, Tally responses, audit timeline, payloads |
+| POST | `/jobs/:id/cancel` | `jobs.manage` | `{ reason }` → `CANCELLED`. Refused for `PROCESSING` and `RECONCILIATION_REQUIRED` |
 | POST | `/jobs/:id/retry` | `jobs.manage` | `FAILED` → `RETRY_PENDING` now (grants one extra attempt); `RETRY_PENDING` → due now. Refused for reconciliation |
 | POST | `/jobs/:id/pause`, `/resume` | `jobs.manage` | Paused jobs are never claimed or auto-validated |
 | POST | `/jobs/:id/revalidate` | `jobs.manage` | Same as `POST /expenses/:id/validate` |
-| POST | `/jobs/:id/reconcile` | `vouchers.post` | `{ resolution: 'FOUND', notes, voucherNumber, voucherDate, tallyMasterId? }` → `POSTED` (manually verified voucher), or `{ resolution: 'NOT_FOUND', notes }` → `RETRY_PENDING` |
+| POST | `/jobs/:id/reconcile` | `jobs.manage` | `{ resolution: 'FOUND', notes, voucherNumber, voucherDate, tallyMasterId? }` → `POSTED` (manually verified voucher), or `{ resolution: 'NOT_FOUND', notes }` → `RETRY_PENDING` |
 
 ### Worker
 
@@ -291,7 +286,7 @@ Every call carries `X-Agent-Key: <agent key>` and `Authorization: Bearer <agent 
 |---|---|---|---|
 | POST | `/agents/register` | `{ hostname?, osInfo?, agentVersion? }` | Marks the agent online; returns its servers, companies (exact Tally names) and polling configuration |
 | POST | `/agents/heartbeat` | `{ …, servers?: [{ serverId, status: ONLINE/OFFLINE/ERROR, error?, companies?: string[] }] }` | Updates agent and Tally server health (this drives the dashboard). `companies` = companies open in TallyPrime; stored as the server's discovered companies and shown per company as "open in TallyPrime" |
-| GET | `/agents/jobs?limit=n&companies=uuid,…` | – | `companies` (optional) restricts claiming to those companies (the agent's `ALLOWED_COMPANIES`). Claims up to `n` jobs, within the agent's `max_concurrency`: `READY_TO_POST` and due `RETRY_PENDING`, not paused. Uses `FOR UPDATE SKIP LOCKED`; with `queue.serialize_per_company`, at most one `PROCESSING` job per company. Drafts whose approval hash no longer matches are sent back for revalidation and approval instead of being claimed. Returns the job, attempt id, lock expiry, company, server and voucher |
+| GET | `/agents/jobs?limit=n&companies=uuid,…` | – | `companies` (optional) restricts claiming to those companies (the agent's `ALLOWED_COMPANIES`). Claims up to `n` jobs, within the agent's `max_concurrency`: `READY_TO_POST` and due `RETRY_PENDING`, not paused. Uses `FOR UPDATE SKIP LOCKED`; with `queue.serialize_per_company`, at most one `PROCESSING` job per company. Unbalanced or incomplete drafts are sent back for revalidation. Returns the job, attempt id, lock expiry, company, server and voucher |
 | POST | `/agents/jobs/:id/submitting` | `{ attemptId }` | **Must** be called immediately before sending the import to Tally |
 | POST | `/agents/jobs/:id/heartbeat` | `{ attemptId }` | Extends the lease |
 | POST | `/agents/jobs/:id/result` | `{ attemptId, outcome, errorCode?, errorMessage?, tally?, readback? }` | `POSTED` + `readback` is verified server-side (reference, date, voucher type, every ledger and amount): match → `POSTED` with a verified posted voucher; mismatch → `RECONCILIATION_REQUIRED`. `REJECTED` → `FAILED`. `NOT_SUBMITTED` → backoff retry or dead letter (treated as `AMBIGUOUS` if `/submitting` was called). `AMBIGUOUS` → `RECONCILIATION_REQUIRED` |
@@ -299,7 +294,7 @@ Every call carries `X-Agent-Key: <agent key>` and `Authorization: Bearer <agent 
 | GET | `/agents/master-requests?companies=…` | – | Claims up to 5 `APPROVED` ledger requests (`LEDGER`, `PARTY_LEDGER`, `BANK_LEDGER`), or `CREATING` ones stale for 10 minutes, and marks them `CREATING`. Returns company, exact Tally name, ledger name, parent group and bill-wise flag |
 | POST | `/agents/master-requests/:id/result` | `{ outcome: CREATED/EXISTS/FAILED, error?, readback?: { name, parent, guid, masterId, alterId }, tally? }` | `CREATED`/`EXISTS` need a read-back whose name and parent match the approved request → `VERIFIED`, ledger registered with Tally ids, blocked jobs revalidated. Otherwise → `FAILED` with the reason in `details.error` |
 
-`POST /master-requests/:id/retry-creation` (`masters.approve`): `FAILED` → `APPROVED`, so the Bridge Agent tries again after Finance fixed the cause.
+`POST /master-requests/:id/retry-creation` (`ledgers.manage`): `FAILED` → `APPROVED`, so the Bridge Agent tries again after the cause is fixed.
 
 ## Audit logs (Phase 5)
 
@@ -317,7 +312,3 @@ Every call carries `X-Agent-Key: <agent key>` and `Authorization: Bearer <agent 
 | GET | `/reports` | `reports.view` | Catalog: key, title, description, whether application filter applies, date field label |
 | GET | `/reports/:key` | `reports.view` | Run report. Query: `dateFrom`, `dateTo`, `companyId`, `applicationId`, `page`, `pageSize` (≤100). Response: `{ report, filters, summary[], chart?, columns[], rows[], meta }`. Keys: `company-expenses`, `application-expenses`, `payment-vouchers`, `posting-success`, `failed-transactions`, `pending-queue`, `missing-ledgers`, `ledger-mappings`, `monthly-expenses`, `integration-audit` |
 | GET | `/reports/:key/export` | `reports.export` | `format=csv\|xlsx\|pdf` plus the same filters. Attachment download. Refused above 50,000 rows (`422 EXPORT_TOO_LARGE`). Audited `REPORT_EXPORTED` |
-
-## Upcoming endpoints
-
-GCP deployment automation (Phase 8).

@@ -154,7 +154,7 @@ export function CompanyDetailPage() {
               rowKey={(a) => a.applicationId}
               onRowClick={(a) => navigate(`/applications/${a.applicationId}?tab=companies`)}
               emptyTitle="No applications connected"
-              emptyText="Connect Kissflow applications to this company from the Applications module."
+              emptyText="Connect source applications to this company from the Applications module."
               columns={[
                 {
                   key: 'name',

@@ -1,5 +1,5 @@
 import { Alert, Button, Dialog, DialogActions, DialogContent, IconButton, ListItemIcon, Menu, MenuItem, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
-import { Ban, CircleCheck, CirclePause, CirclePlay, FileSearch, MoreVertical, RefreshCw, RotateCcw, ShieldCheck, XCircle, type LucideIcon } from 'lucide-react';
+import { Ban, CirclePause, CirclePlay, FileSearch, MoreVertical, RefreshCw, RotateCcw, ShieldCheck, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { queueApi } from '@/api/queueEndpoints';
 import type { JobStatus } from '@/api/types';
@@ -13,11 +13,9 @@ export interface ActionableJob {
   isPaused: boolean;
 }
 
-type ActionKey = 'approve' | 'reject' | 'retry' | 'revalidate' | 'pause' | 'resume' | 'cancel' | 'reconcile';
+type ActionKey = 'retry' | 'revalidate' | 'pause' | 'resume' | 'cancel' | 'reconcile';
 
 const META: Record<ActionKey, { label: string; icon: LucideIcon; color?: 'success' | 'error' | 'warning' | 'primary' }> = {
-  approve: { label: 'Approve for posting', icon: CircleCheck, color: 'success' },
-  reject: { label: 'Reject', icon: XCircle, color: 'error' },
   retry: { label: 'Retry now', icon: RotateCcw, color: 'primary' },
   revalidate: { label: 'Validate again', icon: RefreshCw },
   pause: { label: 'Pause', icon: CirclePause, color: 'warning' },
@@ -32,8 +30,7 @@ const CANCELLABLE: JobStatus[] = ['RECEIVED', 'VALIDATION_FAILED', 'MAPPING_REQU
 export function useAvailableActions(job: ActionableJob): ActionKey[] {
   const can = useAuthStore((s) => s.hasPermission);
   const a: ActionKey[] = [];
-  if (can('jobs.approve') && job.status === 'AWAITING_APPROVAL' && !job.isPaused) a.push('approve', 'reject');
-  if (can('vouchers.post') && job.status === 'RECONCILIATION_REQUIRED') a.push('reconcile');
+  if (can('jobs.manage') && job.status === 'RECONCILIATION_REQUIRED') a.push('reconcile');
   if (can('jobs.manage')) {
     if (job.status === 'FAILED' || job.status === 'RETRY_PENDING') a.push('retry');
     if (REVALIDATABLE.includes(job.status)) a.push('revalidate');
@@ -121,14 +118,9 @@ function ReconcileDialog({ jobId, onClose, onDone }: { jobId: string; onClose: (
 
 export function JobActionDialogs({ job, action, onClose }: { job: ActionableJob; action: ActionKey | null; onClose: () => void }) {
   const opts = (success: string) => ({ success, invalidate: INVALIDATE, onSuccess: onClose });
-  const approve = useApiMutation((notes: string) => queueApi.approve(job.id, notes), opts('Approved; the Bridge Agent will post it'));
-  const reject = useApiMutation((reason: string) => queueApi.reject(job.id, reason), opts('Rejected; the job is cancelled'));
   const cancel = useApiMutation((reason: string) => queueApi.cancel(job.id, reason), opts('Job cancelled'));
 
   if (action === 'retry' || action === 'revalidate' || action === 'pause' || action === 'resume') return <SimpleAction job={job} action={action} onClose={onClose} />;
-  if (action === 'approve')
-    return <ReasonDialog title="Approve for posting" message="You confirm the voucher preview is correct. The approval is tied to this exact voucher; any change requires approval again." label="Notes (optional)" confirm="Approve" pending={approve.isPending} onSubmit={(v) => approve.mutate(v)} onClose={onClose} />;
-  if (action === 'reject') return <ReasonDialog title="Reject posting" message="The job is cancelled and will not be posted to Tally." label="Reason (required)" confirm="Reject" danger pending={reject.isPending} onSubmit={(v) => reject.mutate(v)} onClose={onClose} />;
   if (action === 'cancel') return <ReasonDialog title="Cancel job" message="The expense will not be posted. This cannot be undone." label="Reason (required)" confirm="Cancel job" danger pending={cancel.isPending} onSubmit={(v) => cancel.mutate(v)} onClose={onClose} />;
   if (action === 'reconcile') return <ReconcileDialog jobId={job.id} onClose={onClose} onDone={onClose} />;
   return null;
@@ -140,7 +132,7 @@ const SIMPLE_SUCCESS = { retry: 'Retry scheduled now', pause: 'Job paused', resu
 function SimpleAction({ job, action, onClose }: { job: ActionableJob; action: 'retry' | 'revalidate' | 'pause' | 'resume'; onClose: () => void }) {
   const started = useRef(false);
   const run = useApiMutation(() => queueApi[action](job.id) as Promise<{ status?: string }>, {
-    success: (r) => (action === 'revalidate' ? `Validated: ${String(r.status ?? '').toLowerCase().replace(/_/g, ' ')}` : SIMPLE_SUCCESS[action]),
+    success: (r) => (action === 'revalidate' ? `Updated: ${String(r.status ?? '').toLowerCase().replace(/_/g, ' ')}` : SIMPLE_SUCCESS[action]),
     invalidate: INVALIDATE,
   });
   const { mutate } = run;
@@ -192,7 +184,7 @@ export function JobActionButtons({ job }: { job: ActionableJob }) {
     <>
       {actions.map((k) => {
         const Icon = META[k].icon;
-        const primary = k === 'approve' || k === 'reconcile';
+        const primary = k === 'reconcile';
         return (
           <Button key={k} size="small" variant={primary ? 'contained' : 'outlined'} color={META[k].color ?? 'inherit'} startIcon={<Icon size={16} />} onClick={() => setAction(k)}>
             {META[k].label}

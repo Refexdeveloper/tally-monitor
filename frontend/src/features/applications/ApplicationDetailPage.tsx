@@ -119,8 +119,8 @@ export function ApplicationDetailPage() {
               </Box>
               <Field label="Application code" value={app.code} />
               <Field label="Type" value={APPLICATION_TYPE_LABELS[app.applicationType]} />
-              <Field label="Kissflow account" value={app.kissflowAccount} />
-              <Field label="Kissflow application ID" value={app.kissflowAppId} />
+              <Field label="Source account" value={app.kissflowAccount} />
+              <Field label="Source application ID" value={app.kissflowAppId} />
               <Field label="Process / flow ID" value={app.kissflowProcessId} />
               <Field label="Default voucher type" value={app.defaultVoucherKind ? VOUCHER_KIND_LABELS[app.defaultVoucherKind] : null} />
               <Field label="Last request" value={timeAgo(app.lastRequestAt)} />

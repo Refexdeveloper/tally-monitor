@@ -1,4 +1,4 @@
-import { Badge, Box, Button, Card, Chip, Collapse, MenuItem, Stack, TextField, Typography } from '@mui/material';
+import { Badge, Box, Button, Card, Collapse, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import { Filter, ReceiptText, X } from 'lucide-react';
 import { useState } from 'react';
@@ -15,10 +15,11 @@ import { SearchToolbar } from '@/components/data/SearchToolbar';
 import { JOB_STATUS_META } from '@/config/status';
 import { useListState } from '@/hooks/useListState';
 import { brand } from '@/theme/theme';
-import { formatDate, formatDateTime, formatMoney, formatNumber, humanize } from '@/utils/format';
+import { formatDate, formatDateTime, formatMoney, formatNumber } from '@/utils/format';
 import { VOUCHER_KIND_LABELS } from '../applications/appMeta';
 
-const FILTER_KEYS = ['companyId', 'applicationId', 'dateFrom', 'dateTo', 'amountMin', 'amountMax', 'category', 'approvalStatus', 'status', 'voucherKind'] as const;
+const FILTER_KEYS = ['companyId', 'applicationId', 'dateFrom', 'dateTo', 'amountMin', 'amountMax', 'category', 'status', 'voucherKind'] as const;
+const STATUS_FILTERS = (Object.keys(JOB_STATUS_META) as JobStatus[]).filter((s) => s !== 'AWAITING_APPROVAL');
 
 export function ExpensesPage() {
   const navigate = useNavigate();
@@ -48,12 +49,11 @@ export function ExpensesPage() {
     },
     { key: 'app', header: 'Source application', render: (e) => e.application.name, hideBelow: 'lg' },
     { key: 'company', header: 'Company', render: (e) => e.company.name, hideBelow: 'md' },
-    { key: 'kf', header: 'Kissflow request ID', render: (e) => <code>{e.kissflowRequestId ?? '-'}</code>, hideBelow: 'lg' },
+    { key: 'kf', header: 'Source request ID', render: (e) => <code>{e.kissflowRequestId ?? '-'}</code>, hideBelow: 'lg' },
     { key: 'date', header: 'Expense date', sortKey: 'expenseDate', render: (e) => formatDate(e.expenseDate), hideBelow: 'sm' },
     { key: 'party', header: 'Employee / vendor', render: (e) => e.party ?? '-', hideBelow: 'md' },
     { key: 'category', header: 'Category', render: (e) => e.category ?? '-', hideBelow: 'md' },
     { key: 'amount', header: 'Amount', align: 'right', sortKey: 'amount', render: (e) => <b>{formatMoney(e.amount, e.currency)}</b> },
-    { key: 'approval', header: 'Approval', render: (e) => <Chip size="small" variant="outlined" color={e.approvalStatus === 'APPROVED' ? 'success' : e.approvalStatus === 'REJECTED' ? 'error' : 'warning'} label={humanize(e.approvalStatus)} />, hideBelow: 'lg' },
     { key: 'status', header: 'Processing', render: (e) => <JobStatusChip status={e.status} /> },
     { key: 'voucher', header: 'Tally voucher', render: (e) => e.voucherNumber ?? '-', hideBelow: 'lg' },
     { key: 'created', header: 'Created', sortKey: 'receivedAt', render: (e) => <span title={formatDateTime(e.receivedAt)}>{formatDate(e.createdAt)}</span>, hideBelow: 'sm' },
@@ -64,7 +64,7 @@ export function ExpensesPage() {
       <PageHeader
         icon={<IconTile icon={ReceiptText} color={brand.orange.main} size={52} />}
         title="Expense Transactions"
-        subtitle={q.data ? `${formatNumber(q.data.meta.total)} transactions${active.length ? ' match your filters' : ' received from Kissflow'}` : 'Expenses received from Kissflow applications'}
+        subtitle={q.data ? `${formatNumber(q.data.meta.total)} transactions${active.length ? ' match your filters' : ' received from source applications'}` : 'Expenses received from source applications'}
       />
       <DataTable
         columns={columns}
@@ -125,17 +125,9 @@ export function ExpensesPage() {
                   </TextField>
                   <TextField size="small" label="Min amount" value={list.params.amountMin ?? ''} onChange={(e) => setFilter('amountMin', e.target.value.replace(/[^\d.]/g, ''))} />
                   <TextField size="small" label="Max amount" value={list.params.amountMax ?? ''} onChange={(e) => setFilter('amountMax', e.target.value.replace(/[^\d.]/g, ''))} />
-                  <TextField select size="small" label="Approval status" value={list.params.approvalStatus ?? ''} onChange={(e) => setFilter('approvalStatus', e.target.value)}>
-                    <MenuItem value="">Any</MenuItem>
-                    {['APPROVED', 'PENDING', 'REJECTED'].map((s) => (
-                      <MenuItem key={s} value={s}>
-                        {humanize(s)}
-                      </MenuItem>
-                    ))}
-                  </TextField>
                   <TextField select size="small" label="Processing status" value={list.params.status ?? ''} onChange={(e) => setFilter('status', e.target.value)}>
                     <MenuItem value="">Any</MenuItem>
-                    {(Object.keys(JOB_STATUS_META) as JobStatus[]).map((s) => (
+                    {STATUS_FILTERS.map((s) => (
                       <MenuItem key={s} value={s}>
                         {JOB_STATUS_META[s].label}
                       </MenuItem>

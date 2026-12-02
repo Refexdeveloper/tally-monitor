@@ -35,15 +35,13 @@ const configShape = {
   referenceTemplate: nullableText(255),
   costCentreEnabled: z.boolean(),
   billAllocationEnabled: z.boolean(),
-  // "NEVER" exists in the schema for completeness but is refused: Finance approval cannot be bypassed.
-  approvalPolicy: z.enum(['ALWAYS', 'ABOVE_THRESHOLD']),
+  approvalPolicy: z.enum(['ALWAYS', 'ABOVE_THRESHOLD', 'NEVER']).optional(),
   approvalThreshold: z.preprocess((v) => (v === '' || v === null ? null : String(v)), z.string().regex(/^\d+(\.\d{1,2})?$/, 'Enter an amount').nullable().optional()),
   isActive: z.boolean(),
 };
 
-function checkConfig(v: { numberingMode?: string; numberingTemplate?: string | null; approvalPolicy?: string; approvalThreshold?: string | null }, ctx: z.RefinementCtx) {
+function checkConfig(v: { numberingMode?: string; numberingTemplate?: string | null }, ctx: z.RefinementCtx) {
   if (v.numberingMode === 'TEMPLATE' && !v.numberingTemplate) ctx.addIssue({ code: 'custom', path: ['numberingTemplate'], message: 'Provide a numbering template' });
-  if (v.approvalPolicy === 'ABOVE_THRESHOLD' && !v.approvalThreshold) ctx.addIssue({ code: 'custom', path: ['approvalThreshold'], message: 'Provide the approval threshold' });
 }
 
 export const configInputSchema = z.object({ companyId: z.string().uuid(), ...configShape }).superRefine(checkConfig);
@@ -128,7 +126,8 @@ export async function createConfig(ctx: AuthContext, input: z.infer<typeof confi
         numberingTemplate: fields.numberingTemplate ?? null,
         narrationTemplate: fields.narrationTemplate ?? null,
         referenceTemplate: fields.referenceTemplate ?? null,
-        approvalThreshold: fields.approvalPolicy === 'ABOVE_THRESHOLD' ? (fields.approvalThreshold ?? null) : null,
+        approvalPolicy: 'NEVER',
+        approvalThreshold: null,
       }),
     CONFIG_UNIQUE,
   );
@@ -140,9 +139,8 @@ export async function updateConfig(ctx: AuthContext, uuid: string, input: z.infe
   const cfg = await configForCompany(ctx, uuid);
   const company = (await Company.findByPk(cfg.companyId))!;
   const changes: Record<string, unknown> = Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined));
-  const policy = (changes.approvalPolicy as string | undefined) ?? cfg.approvalPolicy;
-  if (policy === 'ABOVE_THRESHOLD' && !(changes.approvalThreshold ?? cfg.approvalThreshold)) throw new ApiError(422, 'VALIDATION_ERROR', 'Provide the approval threshold');
-  if (policy !== 'ABOVE_THRESHOLD') changes.approvalThreshold = null;
+  changes.approvalPolicy = 'NEVER';
+  changes.approvalThreshold = null;
   await withUniqueMessages(() => cfg.update(changes), CONFIG_UNIQUE);
   await audit({ action: 'VOUCHER_CONFIG_CHANGED', userId: ctx.user.id, entityType: 'voucher_configuration', entityUuid: cfg.uuid, companyId: cfg.companyId, metadata: { changed: Object.keys(changes) } }, req);
   return (await listConfigs(ctx, company.uuid)).find((c) => c.id === cfg.uuid)!;

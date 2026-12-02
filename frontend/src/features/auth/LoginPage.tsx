@@ -55,7 +55,7 @@ export function LoginPage() {
           Sign in
         </Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 4 }}>
-          Welcome back! Sign in to monitor your Kissflow to TallyPrime integrations.
+          Welcome back. Sign in to send application expenses into TallyPrime.
         </Typography>
 
         <Box component="form" noValidate onSubmit={onSubmit}>

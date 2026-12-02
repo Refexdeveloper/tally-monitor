@@ -2,7 +2,7 @@
 
 ## 1. Purpose
 
-Tally Monitor is the controlled intermediate layer between many Kissflow applications and TallyPrime across multiple group companies. It **receives, persists, validates, routes for approval, posts and verifies** accounting transactions. Nothing reaches Tally without passing validation, the configured Finance approval policy and an idempotency check, and nothing is reported as posted until Tally confirms it on read-back.
+Tally Monitor is the controlled intermediate layer between many Kissflow applications and TallyPrime across multiple group companies. It **receives, persists, validates, posts and verifies** accounting transactions. Kissflow approval is final: this app does not add another approval. Nothing reaches Tally without passing validation and an idempotency check, and nothing is reported as posted until Tally confirms it on read-back.
 
 This plan reuses the hard-won rules from the earlier `refex-tally-integration` pilot (one-use authorization, `SUBMISSION_UNKNOWN` before import, exact read-back, no blind retry) and generalizes them into a multi-application, multi-company platform.
 
@@ -97,7 +97,7 @@ Key integrity rules enforced by the database:
 - **Rotation**: every refresh revokes the old token and issues a new one in the same family; replay of a rotated token revokes the entire family (theft detection). A 20-second grace window handles legitimate multi-tab races.
 - **CSRF**: double-submit token (`tm_csrf` cookie + `X-CSRF-Token` header) on cookie-authenticated endpoints. Bearer-authenticated endpoints are not CSRF-exposed.
 - **Lockout**: configurable failed-attempt threshold and lockout window; per IP+email login rate limiting; generic error messages and constant-time handling of unknown emails.
-- **Authorization**: permission-based RBAC (27 permissions, 6 configurable roles) plus company-level scoping.
+- **Authorization**: permission-based RBAC with two roles, Admin and User, plus company-level scoping. User can open every page except Settings and User Management.
 - **Secrets**: Kissflow credentials encrypted with AES-256-GCM using a key from Secret Manager; agent secrets stored as SHA-256 hashes; logs and audit metadata pass through a redactor.
 - **Transport**: Helmet (strict CSP for the API), explicit CORS allow-list, HTTPS on Cloud Run, Cloud SQL via unix socket.
 
@@ -110,12 +110,10 @@ stateDiagram-v2
   VALIDATING --> VALIDATION_FAILED
   VALIDATING --> MAPPING_REQUIRED
   VALIDATING --> MASTER_CREATION_REQUIRED
-  VALIDATING --> AWAITING_APPROVAL
   VALIDATING --> READY_TO_POST
   VALIDATION_FAILED --> VALIDATING
   MAPPING_REQUIRED --> VALIDATING
   MASTER_CREATION_REQUIRED --> VALIDATING
-  AWAITING_APPROVAL --> READY_TO_POST: Finance approves
   READY_TO_POST --> PROCESSING: agent claims (lock)
   PROCESSING --> POSTED: read-back verified
   PROCESSING --> RETRY_PENDING: failed before submission
@@ -134,11 +132,10 @@ The transition table lives in `backend/src/domain/jobStatus.ts` and is unit-test
 1. **Ingestion** – `POST /api/v1/webhooks/:applicationCode` verifies the HMAC signature, stores the raw payload and hash, derives the idempotency key, creates the expense and its job in one transaction, and returns `202` immediately. It never calls Tally.
 2. **Normalization** – per-application `source_field_mappings` (JSON paths + transforms) produce the common expense shape; the source payload's company key is resolved through `application_companies`.
 3. **Validation** – company active and linked, Tally company configured, ledgers mapped and present in `ledger_masters`, voucher configuration resolved, debit = credit.
-4. **Missing masters** – job → `MASTER_CREATION_REQUIRED`; a `master_creation_requests` row proposes name/group; Finance approves; the agent creates the master in the exact company and reads it back before revalidation.
-5. **Approval** – `voucher_configurations.approval_policy` (ALWAYS, ABOVE_THRESHOLD, NEVER) decides `AWAITING_APPROVAL` vs `READY_TO_POST`.
-6. **Posting** – the agent claims jobs (`SELECT ... FOR UPDATE SKIP LOCKED`, one in-flight job per company by default, lease + heartbeat), records `submission_started_at` *before* sending XML, posts with `SVCURRENTCOMPANY` set explicitly, then reads the voucher back by reference.
-7. **Verification** – `POSTED` only when the read-back matches company, date, voucher type, every ledger and amount; MasterID, AlterID and voucher number are stored in `posted_vouchers`.
-8. **Failure handling** – transient errors before submission get exponential backoff up to `max_attempts`, then dead-letter. If a submission may have reached Tally, the job becomes `RECONCILIATION_REQUIRED` and is never retried until a reference lookup proves the voucher is absent.
+4. **Missing masters** – job → `MASTER_CREATION_REQUIRED`; a `master_creation_requests` row proposes name/group and is released immediately; the agent creates the master in the exact company and reads it back before revalidation.
+5. **Posting** – a valid voucher goes straight to `READY_TO_POST`. The agent claims jobs (`SELECT ... FOR UPDATE SKIP LOCKED`, one in-flight job per company by default, lease + heartbeat), records `submission_started_at` *before* sending XML, posts with `SVCURRENTCOMPANY` set explicitly, then reads the voucher back by reference.
+6. **Verification** – `POSTED` only when the read-back matches company, date, voucher type, every ledger and amount; MasterID, AlterID and voucher number are stored in `posted_vouchers`.
+7. **Failure handling** – transient errors before submission get exponential backoff up to `max_attempts`, then dead-letter. If a submission may have reached Tally, the job becomes `RECONCILIATION_REQUIRED` and is never retried until a reference lookup proves the voucher is absent.
 
 ## 7. Tally Bridge Agent (Phase 6)
 
@@ -174,4 +171,4 @@ Migrations run as a Cloud Run job before traffic shifts; the API never migrates 
 | 5 – Queue Engine | Worker (auto-validation, stale-lock recovery, DB lease), Finance approvals bound to voucher hash, claim/lock/heartbeat, per-company serialization, backoff, dead-letter, reconciliation, server-side agent contract with read-back verification, queue/job/audit UI | **Delivered** |
 | 6 – Tally Bridge | Standalone Windows agent (`bridge-agent/`), Tally XML adapter, company discovery, ledger sync, approved ledger creation, voucher import + read-back, durable result outbox, diagnostics CLI, NSSM service scripts | **Delivered** (live ledger sync proven on TallyPrime 7.1; posting pilot is an ops step) |
 | 7 – Reporting | Ten reports, filters, charts, Excel/CSV/PDF export, company Reports tab | **Delivered** |
-| 8 – Deployment | Dockerfiles, Cloud Build, Cloud Run, Cloud SQL, Secret Manager, Windows agent installer | Next |
+| 8 – Deployment | Dockerfiles, Cloud Build, Cloud Run, Cloud SQL, Secret Manager, Windows agent installer | **Delivered** |

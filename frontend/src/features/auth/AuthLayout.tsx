@@ -35,7 +35,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
             Every expense, posted right.
           </Typography>
           <Typography variant="body1" sx={{ opacity: 0.85, maxWidth: 480 }}>
-            Tally Monitor validates Kissflow expenses, routes them through Finance approval and posts verified vouchers into the right TallyPrime company.
+            Tally Monitor receives expenses from your applications and posts them into the right TallyPrime company.
           </Typography>
           <Box sx={{ maxWidth: 520, mx: 'auto', my: { md: 2, lg: 3 } }}>
             <BridgeIllustration />

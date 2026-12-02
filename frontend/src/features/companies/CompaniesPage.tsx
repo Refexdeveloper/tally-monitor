@@ -113,7 +113,7 @@ export function CompaniesPage() {
         onSortChange={list.setSort}
         onRowClick={(c) => navigate(`/companies/${c.id}`)}
         emptyTitle={list.params.search ? 'No matching companies' : 'No companies yet'}
-        emptyText={list.params.search ? 'Try a different search.' : 'Add your first group company to start mapping Kissflow applications to Tally.'}
+        emptyText={list.params.search ? 'Try a different search.' : 'Add your first group company to start mapping source applications to Tally.'}
         emptyAction={
           canManage && allScope && !list.params.search ? (
             <Button variant="contained" startIcon={<Plus size={18} />} onClick={() => setCreating(true)}>

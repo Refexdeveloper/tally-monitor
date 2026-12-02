@@ -10,8 +10,8 @@ const DEFAULT_SETTINGS = [
   { key: 'queue.retry_max_seconds', value: 3600, category: 'queue', description: 'Upper bound for retry backoff' },
   { key: 'queue.serialize_per_company', value: true, category: 'queue', description: 'Process at most one posting per company at a time' },
   { key: 'queue.lock_ttl_seconds', value: 300, category: 'queue', description: 'Job lock lease before a stalled worker is detected' },
-  { key: 'posting.require_finance_approval', value: true, category: 'posting', description: 'Require Finance approval before posting to Tally' },
-  { key: 'masters.allow_auto_creation', value: false, category: 'masters', description: 'Masters are only created after explicit approval' },
+  { key: 'posting.require_finance_approval', value: false, category: 'posting', description: 'Unused. Source approval is final; this app does not add another approval.' },
+  { key: 'masters.allow_auto_creation', value: true, category: 'masters', description: 'Ledgers are created by the Bridge Agent without an in-app approval.' },
 ];
 
 /** @type {import('sequelize-cli').Migration} */
@@ -72,7 +72,7 @@ module.exports = {
         userId = created[0].id;
       }
       await queryInterface.sequelize.query('INSERT IGNORE INTO user_roles (user_id, role_id, created_at) VALUES (?, ?, ?)', {
-        replacements: [userId, roleId.get('SUPER_ADMIN'), now],
+        replacements: [userId, roleId.get('ADMIN'), now],
         ...opts,
       });
 

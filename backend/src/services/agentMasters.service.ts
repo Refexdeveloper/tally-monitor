@@ -126,7 +126,7 @@ export async function syncLedgers(req: Request, input: z.infer<typeof ledgerSync
   return summary;
 }
 
-/** Claims Finance-approved ledger requests (and stale CREATING ones) for this agent's companies. */
+/** Claims ledger-creation requests (and stale CREATING ones) for this agent's companies. */
 export async function claimMasterRequests(req: Request, onlyCompanies?: string[]) {
   let companyIds = await agentCompanyIds(req.agent!.id);
   if (onlyCompanies) {
@@ -192,7 +192,7 @@ export async function reportMasterResult(req: Request, uuid: string, input: z.in
     if (!rb) return fail('No read-back supplied');
     if (rb.name.trim().toLowerCase() !== r.proposedName.trim().toLowerCase()) return fail(`Read-back name "${rb.name}" does not match "${r.proposedName}"`);
     if ((rb.parent ?? '').trim().toLowerCase() !== (r.proposedParent ?? '').trim().toLowerCase()) {
-      return fail(`Ledger exists under "${rb.parent}" instead of "${r.proposedParent}"; Finance must decide how to proceed`);
+      return fail(`Ledger exists under "${rb.parent}" instead of "${r.proposedParent}". Fix the group and retry.`);
     }
 
     const now = new Date();

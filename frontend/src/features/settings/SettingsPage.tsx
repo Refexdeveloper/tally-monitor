@@ -2,8 +2,9 @@ import { Box, Button, Card, Chip, InputAdornment, Skeleton, Stack, Switch, TextF
 import { alpha, useTheme } from '@mui/material/styles';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
-import { Lock, Save, Settings, ShieldCheck } from 'lucide-react';
+import { Lock, Save, Settings, ShieldCheck, Users } from 'lucide-react';
 import { useState } from 'react';
+import { Link as RouterLink } from 'react-router';
 import type { SettingDto } from '@/api/adminTypes';
 import { settingsApi } from '@/api/adminEndpoints';
 import { toApiError } from '@/api/client';
@@ -88,7 +89,16 @@ export function SettingsPage() {
 
   return (
     <>
-      <PageHeader icon={<IconTile icon={Settings} color={brand.indigo.main} size={52} />} title="Settings" subtitle={canManage ? 'Queue, posting and integration policies' : 'Read-only: you need settings.manage to change these'} />
+      <PageHeader
+        icon={<IconTile icon={Settings} color={brand.indigo.main} size={52} />}
+        title="Settings"
+        subtitle="Admin only. Queue policies and user accounts."
+        actions={
+          <Button component={RouterLink} to="/users" variant="outlined" startIcon={<Users size={16} />}>
+            Users
+          </Button>
+        }
+      />
       {!q.data ? (
         <Skeleton variant="rounded" height={420} sx={{ borderRadius: 5 }} />
       ) : (

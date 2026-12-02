@@ -112,7 +112,7 @@ export interface VoucherConfig {
   updatedAt: string;
 }
 
-export type VoucherConfigInput = Omit<VoucherConfig, 'id' | 'usage' | 'updatedAt' | 'approvalPolicy'> & { approvalPolicy: 'ALWAYS' | 'ABOVE_THRESHOLD'; companyId?: string };
+export type VoucherConfigInput = Omit<VoucherConfig, 'id' | 'usage' | 'updatedAt' | 'approvalPolicy'> & { approvalPolicy?: 'NEVER'; companyId?: string };
 
 export interface VoucherRoutingRule {
   id: string;

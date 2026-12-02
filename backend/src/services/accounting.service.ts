@@ -114,7 +114,7 @@ export async function previewVoucher(ctx: AuthContext, uuid: string) {
 
 function outcomeStatus(draft: VoucherDraft): JobStatus {
   if (draft.outcome !== 'OK') return draft.outcome;
-  return draft.approvalRequired ? 'AWAITING_APPROVAL' : 'READY_TO_POST';
+  return 'READY_TO_POST';
 }
 
 /** Validates the expense's accounting and moves its job through the state machine. */
@@ -150,7 +150,6 @@ export async function validateExpense(ctx: AuthContext | null, expenseId: number
         voucherPayload: draft,
         lastErrorCode: firstError?.code ?? null,
         lastErrorMessage: firstError ? draft.issues.filter((i) => i.severity === 'error').map((i) => i.message).join('; ').slice(0, 2000) : null,
-        // A changed voucher must be approved again.
         approvedBy: null,
         approvedAt: null,
         approvedVoucherHash: null,

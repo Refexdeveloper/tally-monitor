@@ -56,16 +56,10 @@ accountingRouter.post('/master-requests', auth, requirePermission('masters.reque
 accountingRouter.put('/master-requests/:id', auth, requirePermission('masters.request'), validate('params', uuidParam), validate('body', ledgers.masterRequestUpdateSchema), async (req: Request, res: Response) => {
   ok(res, await ledgers.updateMasterRequest(req.auth!, req.params.id as string, req.body, req));
 });
-accountingRouter.post('/master-requests/:id/approve', auth, requirePermission('masters.approve'), validate('params', uuidParam), validate('body', ledgers.masterReviewSchema), async (req: Request, res: Response) => {
-  ok(res, await ledgers.reviewMasterRequest(req.auth!, req.params.id as string, 'APPROVED', (req.body as { notes?: string | null }).notes, req));
-});
-accountingRouter.post('/master-requests/:id/reject', auth, requirePermission('masters.approve'), validate('params', uuidParam), validate('body', ledgers.masterReviewSchema), async (req: Request, res: Response) => {
-  ok(res, await ledgers.reviewMasterRequest(req.auth!, req.params.id as string, 'REJECTED', (req.body as { notes?: string | null }).notes, req));
-});
-accountingRouter.post('/master-requests/:id/retry-creation', auth, requirePermission('masters.approve'), validate('params', uuidParam), async (req: Request, res: Response) => {
+accountingRouter.post('/master-requests/:id/retry-creation', auth, requirePermission('ledgers.manage'), validate('params', uuidParam), async (req: Request, res: Response) => {
   ok(res, await ledgers.retryMasterCreation(req.auth!, req.params.id as string, req));
 });
-accountingRouter.post('/master-requests/:id/mark-created', auth, requirePermission('masters.approve'), validate('params', uuidParam), async (req: Request, res: Response) => {
+accountingRouter.post('/master-requests/:id/mark-created', auth, requirePermission('ledgers.manage'), validate('params', uuidParam), async (req: Request, res: Response) => {
   ok(res, await ledgers.markMasterCreated(req.auth!, req.params.id as string, req));
 });
 

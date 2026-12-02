@@ -49,7 +49,7 @@ export function LedgersPage() {
       <PageHeader
         icon={<IconTile icon={BookOpenCheck} color={brand.emerald.main} size={52} />}
         title="Ledger Management"
-        subtitle="Company-specific ledgers, category mappings and Finance-approved master creation"
+        subtitle="Company ledgers, category mappings, and ledgers the Bridge Agent creates in Tally"
         actions={
           <>
             <CompanyPicker value={companyId} companies={companies} onChange={setCompany} />

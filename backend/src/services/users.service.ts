@@ -2,14 +2,14 @@ import bcrypt from 'bcryptjs';
 import type { Request } from 'express';
 import { Op, QueryTypes, type Transaction } from 'sequelize';
 import { z } from 'zod';
-import { Company, Permission, Role, RolePermission, sequelize, User, UserCompany, UserRole, UserSession } from '../models';
+import { Company, Permission, Role, sequelize, User, UserCompany, UserRole, UserSession } from '../models';
 import { ApiError } from '../utils/http';
 import { audit } from './audit.service';
 import type { AuthContext } from './auth/authContext';
 import { passwordSchema } from './auth/passwordPolicy';
 import { iso, likePattern, num, orderBy, pageMeta, select, withUniqueMessages, type ListQuery } from './common';
 
-const SUPER_ADMIN = 'SUPER_ADMIN';
+const ADMIN = 'ADMIN';
 
 export const userCreateSchema = z.object({
   email: z.string().trim().toLowerCase().email('Enter a valid email address').max(255),
@@ -52,7 +52,7 @@ export const rolePermissionsSchema = z.object({
   permissions: z.array(z.string().max(100)),
 });
 
-const isSuperAdmin = (ctx: AuthContext) => ctx.roles.some((r) => r.code === SUPER_ADMIN);
+const isAdmin = (ctx: AuthContext) => ctx.roles.some((r) => r.code === ADMIN);
 
 async function presentUsers(where: string, repl: Record<string, unknown>, tail = '') {
   const rows = await select(
@@ -121,7 +121,7 @@ export async function getUser(uuid: string) {
 async function resolveRoles(ctx: AuthContext, codes: string[]) {
   const roles = await Role.findAll({ where: { code: { [Op.in]: codes } } });
   if (roles.length !== new Set(codes).size) throw ApiError.badRequest('One or more roles do not exist');
-  if (roles.some((r) => r.code === SUPER_ADMIN) && !isSuperAdmin(ctx)) throw ApiError.forbidden('Only a Super Admin can grant the Super Admin role');
+  if (roles.some((r) => r.code === ADMIN) && !isAdmin(ctx)) throw ApiError.forbidden('Only an Admin can grant the Admin role');
   return roles;
 }
 
@@ -132,10 +132,10 @@ async function resolveCompanies(uuids: string[]) {
   return companies;
 }
 
-async function activeSuperAdminCount(transaction?: Transaction) {
+async function activeAdminCount(transaction?: Transaction) {
   const [row] = await sequelize.query<{ n: number }>(
     `SELECT COUNT(DISTINCT u.id) AS n FROM users u JOIN user_roles ur ON ur.user_id = u.id JOIN roles r ON r.id = ur.role_id
-     WHERE r.code = 'SUPER_ADMIN' AND u.is_active = 1 AND u.deleted_at IS NULL`,
+     WHERE r.code = 'ADMIN' AND u.is_active = 1 AND u.deleted_at IS NULL`,
     { type: QueryTypes.SELECT, transaction },
   );
   return num(row?.n);
@@ -190,10 +190,10 @@ export async function updateUser(ctx: AuthContext, uuid: string, input: z.infer<
   if (self && input.isActive === false) throw ApiError.badRequest('You cannot deactivate your own account');
 
   const currentRoles = (await select('SELECT r.code FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = :id', { id: user.id })).map((r) => String(r.code));
-  if (currentRoles.includes(SUPER_ADMIN) && !isSuperAdmin(ctx)) throw ApiError.forbidden('Only a Super Admin can modify a Super Admin account');
+  if (currentRoles.includes(ADMIN) && !isAdmin(ctx)) throw ApiError.forbidden('Only an Admin can modify an Admin account');
   const roles = input.roles ? await resolveRoles(ctx, input.roles) : null;
-  if (self && roles && currentRoles.includes(SUPER_ADMIN) && !roles.some((r) => r.code === SUPER_ADMIN)) {
-    throw ApiError.badRequest('You cannot remove your own Super Admin role');
+  if (self && roles && currentRoles.includes(ADMIN) && !roles.some((r) => r.code === ADMIN)) {
+    throw ApiError.badRequest('You cannot remove your own Admin role');
   }
   const scope = input.companyScope ?? user.companyScope;
   if (scope === 'ALL' && input.companyScope === 'ALL' && ctx.companyIds !== 'ALL') throw ApiError.forbidden('You cannot grant access to all companies');
@@ -215,7 +215,7 @@ export async function updateUser(ctx: AuthContext, uuid: string, input: z.infer<
       await UserCompany.destroy({ where: { userId: user.id }, transaction });
       if (companies.length) await UserCompany.bulkCreate(companies.map((c) => ({ userId: user.id, companyId: c.id })), { transaction });
     }
-    if (await activeSuperAdminCount(transaction) === 0) throw ApiError.badRequest('At least one active Super Admin must remain');
+    if (await activeAdminCount(transaction) === 0) throw ApiError.badRequest('At least one active Admin must remain');
     if (input.isActive === false) await revokeSessions(user.id, 'USER_DEACTIVATED', transaction);
     await audit(
       {
@@ -242,7 +242,7 @@ export async function unlockUser(ctx: AuthContext, uuid: string, req: Request) {
 export async function setUserPassword(ctx: AuthContext, uuid: string, password: string, req: Request) {
   const user = await userByUuid(uuid);
   const roles = (await select('SELECT r.code FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = :id', { id: user.id })).map((r) => String(r.code));
-  if (roles.includes(SUPER_ADMIN) && !isSuperAdmin(ctx)) throw ApiError.forbidden('Only a Super Admin can reset a Super Admin password');
+  if (roles.includes(ADMIN) && !isAdmin(ctx)) throw ApiError.forbidden('Only an Admin can reset an Admin password');
   const hash = await bcrypt.hash(password, 12);
   await sequelize.transaction(async (transaction) => {
     await user.update({ passwordHash: hash, passwordChangedAt: new Date(), lockedUntil: null, failedLoginAttempts: 0 }, { transaction });
@@ -272,68 +272,20 @@ export async function listRoles() {
     name: r.name,
     description: r.description,
     isSystem: Boolean(r.is_system),
-    editable: r.code !== SUPER_ADMIN,
+    editable: false,
     users: num(r.users),
     permissions: r.permissions ? String(r.permissions).split(',') : [],
   }));
 }
 
-async function setRolePermissions(roleId: number, codes: string[], transaction: Transaction) {
-  const perms = await Permission.findAll({ where: { code: { [Op.in]: codes } }, transaction });
-  if (perms.length !== new Set(codes).size) throw ApiError.badRequest('One or more permissions do not exist');
-  await RolePermission.destroy({ where: { roleId }, transaction });
-  if (perms.length) await RolePermission.bulkCreate(perms.map((p) => ({ roleId, permissionId: p.id })), { transaction });
+export async function createRole(_ctx: AuthContext, _input: z.infer<typeof roleInputSchema>, _req: Request): Promise<never> {
+  throw ApiError.badRequest('Roles are fixed: Admin and User');
 }
 
-export async function createRole(ctx: AuthContext, input: z.infer<typeof roleInputSchema>, req: Request) {
-  const role = await withUniqueMessages(
-    () =>
-      sequelize.transaction(async (transaction) => {
-        const created = await Role.create({ code: input.code, name: input.name, description: input.description ?? null, isSystem: false }, { transaction });
-        await setRolePermissions(created.id, input.permissions, transaction);
-        await audit({ action: 'ROLE_CREATED', userId: ctx.user.id, entityType: 'role', entityUuid: created.uuid, metadata: { code: created.code, permissions: input.permissions } }, req, transaction);
-        return created;
-      }),
-    { code: 'A role with this code already exists' },
-  );
-  return (await listRoles()).find((r) => r.id === role.uuid)!;
+export async function updateRole(_ctx: AuthContext, _uuid: string, _input: z.infer<typeof rolePermissionsSchema>, _req: Request): Promise<never> {
+  throw ApiError.badRequest('Admin and User permissions are fixed');
 }
 
-export async function updateRole(ctx: AuthContext, uuid: string, input: z.infer<typeof rolePermissionsSchema>, req: Request) {
-  const role = await Role.findOne({ where: { uuid } });
-  if (!role) throw ApiError.notFound('Role not found');
-  if (role.code === SUPER_ADMIN) throw ApiError.badRequest('The Super Admin role always has every permission and cannot be edited');
-  const before = (await listRoles()).find((r) => r.id === uuid)!.permissions;
-  await sequelize.transaction(async (transaction) => {
-    const fields: Record<string, unknown> = {};
-    if (input.name !== undefined) fields.name = input.name;
-    if (input.description !== undefined) fields.description = input.description;
-    if (Object.keys(fields).length) await role.update(fields, { transaction });
-    await setRolePermissions(role.id, input.permissions, transaction);
-    await audit(
-      {
-        action: 'ROLE_PERMISSIONS_CHANGED',
-        userId: ctx.user.id,
-        entityType: 'role',
-        entityUuid: role.uuid,
-        metadata: { added: input.permissions.filter((p) => !before.includes(p)), removed: before.filter((p) => !input.permissions.includes(p)) },
-      },
-      req,
-      transaction,
-    );
-  });
-  return (await listRoles()).find((r) => r.id === uuid)!;
-}
-
-export async function deleteRole(ctx: AuthContext, uuid: string, req: Request) {
-  const role = await Role.findOne({ where: { uuid } });
-  if (!role) throw ApiError.notFound('Role not found');
-  if (role.isSystem) throw ApiError.badRequest('Built-in roles cannot be deleted');
-  const users = await UserRole.count({ where: { roleId: role.id } });
-  if (users) throw ApiError.conflict(`This role is assigned to ${users} user(s). Reassign them first.`, 'ROLE_IN_USE');
-  await sequelize.transaction(async (transaction) => {
-    await RolePermission.destroy({ where: { roleId: role.id }, transaction });
-    await role.destroy({ transaction });
-    await audit({ action: 'ROLE_DELETED', userId: ctx.user.id, entityType: 'role', entityUuid: role.uuid, metadata: { code: role.code } }, req, transaction);
-  });
+export async function deleteRole(_ctx: AuthContext, _uuid: string, _req: Request): Promise<never> {
+  throw ApiError.badRequest('Admin and User cannot be deleted');
 }

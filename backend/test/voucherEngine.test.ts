@@ -64,7 +64,7 @@ describe('voucher engine', () => {
     expect(v.reference).toBe('EMS/PkEMAn1Bjhya');
     expect(v.narration).toBe('Expense Management Exp--FY26-009 - Murugesh Kumar');
     expect(v.partyLedger).toBe('Suspense');
-    expect(v.approvalRequired).toBe(true);
+    expect(v.approvalRequired).toBe(false);
   });
 
   it('merges lines that map to the same ledger and prefers application-scoped mappings', () => {
@@ -136,11 +136,11 @@ describe('voucher engine', () => {
     expect(v.requiredMasters[0]).toMatchObject({ name: 'Murugesh Kumar (Emp)', masterType: 'PARTY_LEDGER', proposedParent: 'Sundry Creditors' });
   });
 
-  it('applies the approval threshold policy', () => {
-    expect(buildVoucher(input({ config: config({ approvalPolicy: 'ABOVE_THRESHOLD', approvalThreshold: '1000.00' }) })).approvalRequired).toBe(false);
-    expect(buildVoucher(input({ config: config({ approvalPolicy: 'ABOVE_THRESHOLD', approvalThreshold: '500.00' }) })).approvalRequired).toBe(true);
-    // NEVER is not allowed to bypass Finance approval.
-    expect(buildVoucher(input({ config: config({ approvalPolicy: 'NEVER' }) })).approvalRequired).toBe(true);
+  it('never asks for another approval after Kissflow', () => {
+    expect(buildVoucher(input()).approvalRequired).toBe(false);
+    expect(buildVoucher(input({ config: config({ approvalPolicy: 'ALWAYS' }) })).approvalRequired).toBe(false);
+    expect(buildVoucher(input({ config: config({ approvalPolicy: 'ABOVE_THRESHOLD', approvalThreshold: '1.00' }) })).approvalRequired).toBe(false);
+    expect(buildVoucher(input({ config: null })).approvalRequired).toBe(false);
   });
 
   it('numbers vouchers from the source reference or a template', () => {

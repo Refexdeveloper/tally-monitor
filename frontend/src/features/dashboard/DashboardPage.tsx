@@ -88,7 +88,7 @@ export function DashboardPage() {
         <ChartCard title="Expenses by company" subtitle={`Value received in the last ${days} days`} empty={a && a.expensesByCompany.every((c) => c.amount === 0)} {...chartProps}>
           {a && <CompanyExpensesChart data={a.expensesByCompany} />}
         </ChartCard>
-        <ChartCard title="Expenses by application" subtitle="Share of value by Kissflow source" empty={a && a.expensesByApplication.length === 0} delay={0.05} {...chartProps}>
+        <ChartCard title="Expenses by application" subtitle="Share of value by source application" empty={a && a.expensesByApplication.length === 0} delay={0.05} {...chartProps}>
           {a && <ApplicationExpensesChart data={a.expensesByApplication} />}
         </ChartCard>
       </Box>

@@ -1,10 +1,7 @@
-import { Avatar, Box, Button, Card, Chip, IconButton, Menu, MenuItem, Skeleton, Stack, Tab, Tabs, TextField, Tooltip, Typography } from '@mui/material';
-import { useTheme } from '@mui/material/styles';
+import { Avatar, Box, Button, Card, Chip, IconButton, Menu, MenuItem, Skeleton, Stack, TextField, Typography } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
-import { motion } from 'framer-motion';
-import { KeyRound, Lock, LockOpen, MoreVertical, Pencil, Plus, Power, ShieldCheck, Trash2, Users } from 'lucide-react';
+import { KeyRound, Lock, LockOpen, MoreVertical, Pencil, Plus, Power, Users } from 'lucide-react';
 import { useState } from 'react';
-import { useSearchParams } from 'react-router';
 import type { AppUser, RoleDto } from '@/api/adminTypes';
 import { usersApi } from '@/api/adminEndpoints';
 import { toApiError } from '@/api/client';
@@ -20,7 +17,7 @@ import { useAuthStore } from '@/stores/auth';
 import { brand, chartColors } from '@/theme/theme';
 import { initials, timeAgo } from '@/utils/format';
 import { ActiveBadge } from '../shared/Badges';
-import { PasswordResetDialog, RoleEditorDialog, UserFormDialog } from './UserDialogs';
+import { PasswordResetDialog, UserFormDialog } from './UserDialogs';
 
 function UsersTab({ roles, canManage }: { roles: RoleDto[]; canManage: boolean }) {
   const me = useAuthStore((s) => s.user);
@@ -63,7 +60,7 @@ function UsersTab({ roles, canManage }: { roles: RoleDto[]; canManage: boolean }
       render: (u) => (
         <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap' }} useFlexGap>
           {u.roles.map((r) => (
-            <Chip key={r.code} size="small" label={r.name} color={r.code === 'SUPER_ADMIN' ? 'secondary' : 'default'} variant={r.code === 'SUPER_ADMIN' ? 'filled' : 'outlined'} />
+            <Chip key={r.code} size="small" label={r.name} color={r.code === 'ADMIN' ? 'secondary' : 'default'} variant={r.code === 'ADMIN' ? 'filled' : 'outlined'} />
           ))}
         </Stack>
       ),
@@ -165,97 +162,20 @@ function UsersTab({ roles, canManage }: { roles: RoleDto[]; canManage: boolean }
   );
 }
 
-function RolesTab({ roles, canManage }: { roles: RoleDto[]; canManage: boolean }) {
-  const permissions = useQuery({ queryKey: ['roles', 'permissions'], queryFn: usersApi.permissions });
-  const [editing, setEditing] = useState<RoleDto | null | 'new'>(null);
-  const [deleting, setDeleting] = useState<RoleDto | null>(null);
-  const remove = useApiMutation((r: RoleDto) => usersApi.deleteRole(r.id), { success: 'Role deleted', invalidate: [['roles']], onSuccess: () => setDeleting(null) });
-  const total = permissions.data?.length ?? 0;
-
-  return (
-    <Box sx={{ p: 3 }}>
-      {canManage && (
-        <Stack direction="row" sx={{ justifyContent: 'flex-end', mb: 2 }}>
-          <Button variant="contained" startIcon={<Plus size={17} />} onClick={() => setEditing('new')} disabled={!permissions.data}>
-            Create role
-          </Button>
-        </Stack>
-      )}
-      <Box sx={{ display: 'grid', gap: 2.5, gridTemplateColumns: { xs: '1fr', md: 'repeat(2, 1fr)', xl: 'repeat(3, 1fr)' } }}>
-        {roles.map((r, i) => (
-          <Card key={r.id} component={motion.div} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }} sx={{ p: 2.5, boxShadow: 'none', border: (t) => `1px solid ${t.palette.divider}` }}>
-            <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', mb: 1 }}>
-              <IconTile icon={ShieldCheck} color={chartColors[i % chartColors.length]!} size={40} />
-              <Box sx={{ flex: 1, minWidth: 0 }}>
-                <Typography variant="h6" noWrap>
-                  {r.name}
-                </Typography>
-                <Typography variant="caption" color="text.secondary">
-                  {r.code} · {r.users} user{r.users === 1 ? '' : 's'} {r.isSystem ? '· built-in' : '· custom'}
-                </Typography>
-              </Box>
-            </Stack>
-            <Typography variant="body2" color="text.secondary" sx={{ minHeight: 40 }}>
-              {r.description}
-            </Typography>
-            <Typography variant="caption" sx={{ fontWeight: 700 }}>
-              {r.editable ? `${r.permissions.length} / ${total} permissions` : 'All permissions (fixed)'}
-            </Typography>
-            {canManage && (
-              <Stack direction="row" spacing={1} sx={{ mt: 1.5, justifyContent: 'flex-end' }}>
-                {!r.isSystem && (
-                  <Tooltip title="Delete role">
-                    <IconButton size="small" color="error" onClick={() => setDeleting(r)}>
-                      <Trash2 size={16} />
-                    </IconButton>
-                  </Tooltip>
-                )}
-                <Button size="small" variant="outlined" startIcon={<Pencil size={15} />} disabled={!r.editable || !permissions.data} onClick={() => setEditing(r)}>
-                  Edit permissions
-                </Button>
-              </Stack>
-            )}
-          </Card>
-        ))}
-      </Box>
-      {editing !== null && permissions.data && <RoleEditorDialog open role={editing === 'new' ? null : editing} permissions={permissions.data} onClose={() => setEditing(null)} />}
-      <ConfirmDialog
-        open={Boolean(deleting)}
-        danger
-        title={`Delete role ${deleting?.name}?`}
-        message="Roles assigned to users cannot be deleted."
-        confirmLabel="Delete"
-        loading={remove.isPending}
-        onConfirm={() => deleting && remove.mutate(deleting)}
-        onClose={() => setDeleting(null)}
-      />
-    </Box>
-  );
-}
-
 export function UsersPage() {
-  const theme = useTheme();
-  const [params, setParams] = useSearchParams();
-  const tab = params.get('tab') === 'roles' ? 'roles' : 'users';
   const canManage = useAuthStore((s) => s.hasPermission('users.manage'));
   const roles = useQuery({ queryKey: ['roles'], queryFn: usersApi.roles });
 
   return (
     <>
-      <PageHeader icon={<IconTile icon={Users} color={brand.sky.main} size={52} />} title="User Management" subtitle="Users, roles, permissions and company-level access" />
+      <PageHeader icon={<IconTile icon={Users} color={brand.sky.main} size={52} />} title="User Management" subtitle="Admin only. Create users and assign Admin or User." />
       <Card>
-        <Tabs value={tab} onChange={(_, v) => setParams({ tab: v }, { replace: true })} sx={{ px: 2, borderBottom: `1px solid ${theme.palette.divider}` }}>
-          <Tab value="users" label="Users" />
-          <Tab value="roles" label="Roles & permissions" />
-        </Tabs>
         {roles.error ? (
           <ErrorState message={toApiError(roles.error).message} onRetry={() => void roles.refetch()} compact />
         ) : !roles.data ? (
           <Skeleton variant="rounded" height={300} sx={{ m: 3 }} />
-        ) : tab === 'users' ? (
-          <UsersTab roles={roles.data} canManage={canManage} />
         ) : (
-          <RolesTab roles={roles.data} canManage={canManage} />
+          <UsersTab roles={roles.data} canManage={canManage} />
         )}
       </Card>
     </>

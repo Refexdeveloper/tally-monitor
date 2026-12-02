@@ -2,7 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { QueryTypes, type Transaction } from 'sequelize';
 import { z } from 'zod';
 import { retryDelaySeconds } from '../domain/jobStatus';
-import { verifyReadback, voucherHash } from '../domain/readback';
+import { verifyReadback } from '../domain/readback';
 import type { VoucherDraft } from '../domain/voucherEngine';
 import { IntegrationAgent, JobAttempt, ProcessingJob, sequelize, TallyResponse, TallyServer } from '../models';
 import { sha256, timingSafeEqualStr } from '../utils/crypto';
@@ -192,8 +192,7 @@ export async function claimJobs(req: Request, limit: number, onlyCompanies?: str
       }
       const job = (await ProcessingJob.findByPk(cand.id, { transaction }))!;
       const draft = draftOf(job);
-      if (!draft || draft.outcome !== 'OK' || !draft.balanced || (draft.approvalRequired && job.approvedVoucherHash !== voucherHash(draft))) {
-        // Approval no longer matches the voucher: send it back through validation.
+      if (!draft || draft.outcome !== 'OK' || !draft.balanced) {
         invalidated.push(job.expenseId);
         continue;
       }

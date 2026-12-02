@@ -77,7 +77,7 @@ export async function getOverview(ctx: AuthContext, tzOffset: number) {
       eScope.replacements,
     ),
     select(`SELECT j.status, COUNT(*) AS n FROM processing_jobs j WHERE ${jScope.sql} GROUP BY j.status`, jScope.replacements),
-    select(`SELECT COUNT(*) AS n FROM master_creation_requests m WHERE m.status = 'PENDING_REVIEW' AND ${mScope.sql}`, mScope.replacements),
+    select(`SELECT COUNT(*) AS n FROM master_creation_requests m WHERE m.status IN ('APPROVED', 'CREATING', 'FAILED') AND ${mScope.sql}`, mScope.replacements),
     select(
       `SELECT ${localDate('e.received_at')} AS d, COUNT(*) AS n FROM expense_transactions e
        WHERE e.received_at >= :since AND ${eScope.sql} GROUP BY d`,

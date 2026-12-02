@@ -34,9 +34,9 @@ export async function loadAuthContext(userId: number, sessionId: number): Promis
   const permissions = new Set<string>();
   for (const role of roles) for (const p of role.permissions ?? []) permissions.add(p.code);
 
-  const isSuperAdmin = roles.some((r) => r.code === 'SUPER_ADMIN');
+  const isAdmin = roles.some((r) => r.code === 'ADMIN');
   let companyIds: AuthContext['companyIds'] = 'ALL';
-  if (!isSuperAdmin && user.companyScope === 'ASSIGNED') {
+  if (!isAdmin && user.companyScope === 'ASSIGNED') {
     const links = await UserCompany.findAll({ where: { userId: user.id }, attributes: ['companyId'] });
     companyIds = links.map((l) => l.companyId);
   }

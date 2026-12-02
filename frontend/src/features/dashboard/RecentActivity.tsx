@@ -33,7 +33,7 @@ export function ActivityTabs({ data, loading, error, onRetry }: Props) {
     if (loading) return <LoadingRows />;
     if (error || !data) return <ErrorState message={error ?? 'Unavailable'} onRetry={onRetry} compact />;
     if (tab === 'expenses') {
-      if (!data.latestExpenses.length) return <EmptyState compact title="No expenses received yet" description="Approved Kissflow expenses will show up here the moment they arrive." />;
+      if (!data.latestExpenses.length) return <EmptyState compact title="No expenses received yet" description="Expenses show up here as soon as an application sends them." />;
       return (
         <TableContainer>
           <Table size="small">
@@ -195,7 +195,7 @@ export function RecentApplications({ data, loading, error, onRetry }: Props) {
       ) : error || !data ? (
         <ErrorState message={error ?? 'Unavailable'} onRetry={onRetry} compact />
       ) : !data.recentApplications.length ? (
-        <EmptyState compact title="No applications yet" description="Register your first Kissflow application to start the flow." />
+        <EmptyState compact title="No applications yet" description="Register your first source application to start the flow." />
       ) : (
         <Stack spacing={1.5}>
           {data.recentApplications.map((a, i) => {

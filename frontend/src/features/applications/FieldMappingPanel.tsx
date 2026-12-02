@@ -92,7 +92,6 @@ function PreviewResult({ preview }: { preview: MappingPreview }) {
               ['Employee', [n.employeeName, n.employeeCode].filter(Boolean).join(' · ')],
               ['Category', n.expenseCategory],
               ['Amount', formatMoney(n.amount, n.currency ?? 'INR')],
-              ['Approval', n.approvalStatus],
             ].map(([k, v]) => (
               <Typography key={k} variant="body2">
                 <span style={{ color: theme.palette.text.secondary }}>{k}:</span> {v || '-'}
@@ -293,7 +292,7 @@ export function FieldMappingPanel({ app, canManage }: { app: Application; canMan
           <Typography variant="h6">Test with a sample payload</Typography>
         </Stack>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-          Paste a Kissflow payload. The preview uses the mapping on the left (including unsaved changes) and writes nothing.
+          Paste a source payload. The preview uses the mapping on the left (including unsaved changes) and writes nothing.
         </Typography>
         <TextField multiline minRows={12} maxRows={22} fullWidth value={sample} onChange={(e) => setSample(e.target.value)} slotProps={{ htmlInput: { style: { fontFamily: 'monospace', fontSize: 12 }, spellCheck: false } }} />
         <Stack direction="row" spacing={1} sx={{ mt: 1.5 }}>
@@ -301,7 +300,7 @@ export function FieldMappingPanel({ app, canManage }: { app: Application; canMan
             Run preview
           </Button>
           {editable && (
-            <Tooltip title={dirty ? 'Save the mapping first' : 'Creates a real expense and queue job (still subject to validation and Finance approval)'}>
+            <Tooltip title={dirty ? 'Save the mapping first' : 'Creates a real expense and queues it for Tally.'}>
               <span>
                 <Button variant="outlined" startIcon={<Upload size={16} />} disabled={dirty || !preview?.ok || app.status === 'INACTIVE'} onClick={() => setConfirmImport(true)}>
                   Import as real transaction
@@ -341,7 +340,7 @@ export function FieldMappingPanel({ app, canManage }: { app: Application; canMan
       <ConfirmDialog
         open={confirmImport}
         title="Import this payload?"
-        message="A real expense and processing job are created for the routed company. Nothing is posted to Tally until it passes validation and the Finance approval policy."
+        message="A real expense and processing job are created for the routed company. When the voucher is complete, it is posted to Tally."
         confirmLabel="Import"
         loading={runImport.isPending}
         onConfirm={() => {

@@ -109,11 +109,11 @@ export async function syncFromApi(ctx: AuthContext, uuid: string, req: Request) 
   if (app.integrationMode !== 'API' || !app.apiEndpoint) throw ApiError.badRequest('This application is not configured for API retrieval');
   if (app.status !== 'ACTIVE') throw ApiError.badRequest('Activate the application before syncing');
   const res = await kissflowGet(app, app.apiEndpoint);
-  if (res.status === 401 || res.status === 403) throw new ApiError(502, 'SOURCE_AUTH_FAILED', `Kissflow rejected the credentials (HTTP ${res.status})`);
-  if (res.status < 200 || res.status >= 300) throw new ApiError(502, 'SOURCE_ERROR', `Kissflow answered HTTP ${res.status}`);
+  if (res.status === 401 || res.status === 403) throw new ApiError(502, 'SOURCE_AUTH_FAILED', `The source application rejected the credentials (HTTP ${res.status})`);
+  if (res.status < 200 || res.status >= 300) throw new ApiError(502, 'SOURCE_ERROR', `The source application answered HTTP ${res.status}`);
   const body = res.data as unknown;
   const list = Array.isArray(body) ? body : ((body as Record<string, unknown>)?.Data ?? (body as Record<string, unknown>)?.data ?? (body as Record<string, unknown>)?.items);
-  if (!Array.isArray(list)) throw new ApiError(502, 'SOURCE_FORMAT', 'Expected an array (or Data/data/items) in the Kissflow response');
+  if (!Array.isArray(list)) throw new ApiError(502, 'SOURCE_FORMAT', 'Expected an array (or Data/data/items) in the source response');
   const items = list.slice(0, 200);
   const summary = { fetched: list.length, processed: items.length, accepted: 0, duplicate: 0, rejected: 0, failed: 0 };
   for (const item of items) {

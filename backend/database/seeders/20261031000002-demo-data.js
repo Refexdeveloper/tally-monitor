@@ -51,7 +51,7 @@ function pickStatus(ageDays, r) {
     return 'CANCELLED';
   }
   const table = [
-    ['POSTED', 0.42], ['AWAITING_APPROVAL', 0.14], ['READY_TO_POST', 0.08], ['RECEIVED', 0.06], ['PROCESSING', 0.03],
+    ['POSTED', 0.42], ['READY_TO_POST', 0.22], ['RECEIVED', 0.06], ['PROCESSING', 0.03],
     ['FAILED', 0.07], ['RETRY_PENDING', 0.04], ['MAPPING_REQUIRED', 0.05], ['MASTER_CREATION_REQUIRED', 0.04],
     ['VALIDATION_FAILED', 0.03], ['RECONCILIATION_REQUIRED', 0.02], ['CANCELLED', 0.02],
   ];
@@ -119,7 +119,7 @@ module.exports = {
         uuid: crypto.randomUUID(),
         name: a.name,
         code: a.code,
-        description: `Kissflow ${a.name} process (demo)`,
+        description: `${a.name} process (demo)`,
         application_type: a.type,
         icon: a.icon,
         color: a.color,

@@ -34,8 +34,6 @@ export function VoucherConfigDialog({ companyId, config, onClose }: { companyId:
   const [reference, setReference] = useState(config?.referenceTemplate ?? '{{applicationCode}}/{{sourceTransactionId}}');
   const [costCentre, setCostCentre] = useState(config?.costCentreEnabled ?? false);
   const [billAlloc, setBillAlloc] = useState(config?.billAllocationEnabled ?? false);
-  const [policy, setPolicy] = useState<'ALWAYS' | 'ABOVE_THRESHOLD'>(config?.approvalPolicy === 'ABOVE_THRESHOLD' ? 'ABOVE_THRESHOLD' : 'ALWAYS');
-  const [threshold, setThreshold] = useState(config?.approvalThreshold ?? '');
   const [active, setActive] = useState(config?.isActive ?? true);
 
   const creditRule: LedgerRule = creditSource === 'FIXED' ? { source: 'FIXED', ledger: creditLedger.trim() } : { source: creditSource, template: creditTemplate.trim() || undefined };
@@ -52,8 +50,8 @@ export function VoucherConfigDialog({ companyId, config, onClose }: { companyId:
     referenceTemplate: reference.trim() || null,
     costCentreEnabled: costCentre,
     billAllocationEnabled: billAlloc,
-    approvalPolicy: policy,
-    approvalThreshold: policy === 'ABOVE_THRESHOLD' ? threshold : null,
+    approvalPolicy: 'NEVER',
+    approvalThreshold: null,
     isActive: active,
   };
   const save = useApiMutation(() => (config ? vouchersApi.updateConfig(config.id, body) : vouchersApi.createConfig({ ...body, companyId })), {
@@ -72,7 +70,7 @@ export function VoucherConfigDialog({ companyId, config, onClose }: { companyId:
     ],
     [debitFixed, taxLedger, costCentre, creditName, billAlloc, reference],
   );
-  const valid = typeName.trim() && (creditSource !== 'FIXED' || creditLedger.trim()) && (partySource !== 'FIXED' || partyLedger.trim()) && (policy !== 'ABOVE_THRESHOLD' || /^\d+(\.\d{1,2})?$/.test(threshold)) && (numbering !== 'TEMPLATE' || numberingTemplate.trim());
+  const valid = typeName.trim() && (creditSource !== 'FIXED' || creditLedger.trim()) && (partySource !== 'FIXED' || partyLedger.trim()) && (numbering !== 'TEMPLATE' || numberingTemplate.trim());
 
   return (
     <Dialog open onClose={onClose} maxWidth="lg" fullWidth>
@@ -91,7 +89,7 @@ export function VoucherConfigDialog({ companyId, config, onClose }: { companyId:
               <TextField label="Tally voucher type name" value={typeName} onChange={(e) => setTypeName(e.target.value)} helperText="Exactly as in Tally, e.g. Journal or Expense Journal" />
               <TextField select label="Numbering" value={numbering} onChange={(e) => setNumbering(e.target.value as typeof numbering)}>
                 <MenuItem value="TALLY_AUTO">Tally automatic</MenuItem>
-                <MenuItem value="SOURCE_REFERENCE">Kissflow request number</MenuItem>
+                <MenuItem value="SOURCE_REFERENCE">Source request number</MenuItem>
                 <MenuItem value="TEMPLATE">Template</MenuItem>
               </TextField>
               {numbering === 'TEMPLATE' && <TextField label="Number template" value={numberingTemplate} onChange={(e) => setNumberingTemplate(e.target.value)} placeholder="{{companyCode}}-{{requestNumber}}" />}
@@ -128,16 +126,6 @@ export function VoucherConfigDialog({ companyId, config, onClose }: { companyId:
               <FormControlLabel control={<Switch checked={costCentre} onChange={(e) => setCostCentre(e.target.checked)} />} label="Cost centre allocation" />
               <FormControlLabel control={<Switch checked={billAlloc} onChange={(e) => setBillAlloc(e.target.checked)} />} label="Bill allocation (new ref)" />
             </Stack>
-            <Divider textAlign="left">
-              <Typography variant="overline">Approval</Typography>
-            </Divider>
-            <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: '1fr 1fr' }}>
-              <TextField select label="Finance approval" value={policy} onChange={(e) => setPolicy(e.target.value as typeof policy)}>
-                <MenuItem value="ALWAYS">Always required</MenuItem>
-                <MenuItem value="ABOVE_THRESHOLD">Required above an amount</MenuItem>
-              </TextField>
-              {policy === 'ABOVE_THRESHOLD' && <TextField label="Threshold amount" value={threshold} onChange={(e) => setThreshold(e.target.value.replace(/[^\d.]/g, ''))} error={!/^\d+(\.\d{1,2})?$/.test(threshold)} />}
-            </Box>
             <FormControlLabel control={<Switch checked={active} onChange={(e) => setActive(e.target.checked)} />} label="Active" />
           </Stack>
           <Box>
@@ -157,9 +145,6 @@ export function VoucherConfigDialog({ companyId, config, onClose }: { companyId:
               </Typography>
               <Typography variant="body2">
                 <b>Reference:</b> {sample(reference)}
-              </Typography>
-              <Typography variant="body2">
-                <b>Approval:</b> {policy === 'ALWAYS' ? 'Always by Finance' : `Finance approval above ₹${threshold || '…'}`}
               </Typography>
             </Stack>
             <Alert severity="info" sx={{ mt: 2, borderRadius: 3 }}>

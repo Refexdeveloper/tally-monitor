@@ -1,7 +1,7 @@
 import { Alert, Box, Card, Chip, Skeleton, Stack, Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, Typography } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
-import { ListOrdered, Lock, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { ListOrdered, Lock, ShieldAlert } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link as RouterLink, useParams } from 'react-router';
 import { toApiError } from '@/api/client';
@@ -190,35 +190,13 @@ export function JobDetailPage() {
             </Stack>
           </Section>
 
-          <Section title="Approval">
-            {j.approval ? (
-              <Stack spacing={1}>
-                <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                  {j.approval.hashMatches ? <ShieldCheck size={18} color={brand.emerald.main} /> : <ShieldAlert size={18} color={brand.coral.main} />}
-                  <Typography variant="body2">
-                    Approved by <b>{j.approval.by}</b> {timeAgo(j.approval.at)}
-                  </Typography>
-                </Stack>
-                <Typography variant="caption" color={j.approval.hashMatches ? 'text.secondary' : 'error'}>
-                  {j.approval.hashMatches ? 'Bound to the exact voucher above.' : 'The voucher changed after approval; it will be sent back for approval.'}
-                </Typography>
-                {j.approval.notes && <Typography variant="body2">“{j.approval.notes}”</Typography>}
-              </Stack>
-            ) : j.rejection ? (
+          {j.cancellation && (
+            <Section title="Cancellation">
               <Typography variant="body2" color="error">
-                Rejected by {j.rejection.by} {timeAgo(j.rejection.at)}: {j.rejection.reason}
-              </Typography>
-            ) : j.status === 'READY_TO_POST' ? (
-              <Typography variant="body2" color="text.secondary">Below the approval threshold of its voucher configuration.</Typography>
-            ) : (
-              <Typography variant="body2" color="text.secondary">Not approved yet.</Typography>
-            )}
-            {j.cancellation && (
-              <Typography variant="body2" color="error" sx={{ mt: 1 }}>
                 Cancelled by {j.cancellation.by} {timeAgo(j.cancellation.at)}: {j.cancellation.reason}
               </Typography>
-            )}
-          </Section>
+            </Section>
+          )}
 
           {j.lock && (
             <Section title="Processing lock">

@@ -2,7 +2,7 @@ import { Avatar, Badge, Box, Button, Chip, Divider, IconButton, Menu, MenuItem, 
 import { alpha, useTheme } from '@mui/material/styles';
 import { useQuery } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Bell, BookPlus, Building2, CircleAlert, ClipboardCheck, LogOut, Menu as MenuIcon, Monitor, Moon, Search, Sun, TriangleAlert, X } from 'lucide-react';
+import { Bell, BookPlus, Building2, CircleAlert, LogOut, Menu as MenuIcon, Monitor, Moon, Search, Sun, TriangleAlert, X } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { dashboardApi } from '@/api/endpoints';
@@ -44,9 +44,8 @@ function Notifications() {
 
   const items = data
     ? [
-        { key: 'approval', count: data.jobs.awaitingApproval, label: 'jobs awaiting finance approval', icon: ClipboardCheck, color: theme.palette.secondary.main, path: '/queue' },
         { key: 'failed', count: data.jobs.failed, label: 'failed jobs need review', icon: TriangleAlert, color: theme.palette.error.main, path: '/queue' },
-        { key: 'masters', count: data.masterRequestsPending, label: 'master creation requests pending', icon: BookPlus, color: theme.palette.accent.main, path: '/ledgers' },
+        { key: 'masters', count: data.masterRequestsPending, label: 'ledgers waiting to be created in Tally', icon: BookPlus, color: theme.palette.accent.main, path: '/ledgers' },
         { key: 'attention', count: data.jobs.needsAttention, label: 'jobs blocked by validation or mapping', icon: CircleAlert, color: theme.palette.warning.main, path: '/queue' },
       ].filter((i) => i.count > 0)
     : [];

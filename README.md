@@ -1,6 +1,6 @@
 # Tally Monitor
 
-AI-powered multi-company expense integration and TallyPrime management platform. Tally Monitor receives approved transactions from Kissflow applications, validates them against company-specific accounting masters, routes them through Finance approval, and posts verified vouchers into the correct TallyPrime company through a secure Bridge Agent.
+AI-powered multi-company expense integration and TallyPrime management platform. Tally Monitor receives transactions Kissflow has already approved, validates them against company-specific accounting masters, and posts verified vouchers into the correct TallyPrime company through a secure Bridge Agent. It does not add another approval.
 
 - Architecture & phase plan: [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md)
 - API reference: [`docs/API.md`](docs/API.md)

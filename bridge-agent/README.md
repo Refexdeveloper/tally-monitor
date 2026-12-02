@@ -8,12 +8,12 @@ What it does:
 |---|---|---|
 | Health + company discovery (which companies are open in TallyPrime) | every 30 s | No |
 | Ledger sync (all ledgers of each assigned, open company) | every 30 min | No |
-| Post Finance-approved vouchers | when `POSTING_ENABLED=true` | Yes |
-| Create Finance-approved ledgers | when `MASTER_CREATION_ENABLED=true` | Yes |
+| Post vouchers Kissflow already approved | when `POSTING_ENABLED=true` | Yes |
+| Create missing ledgers | when `MASTER_CREATION_ENABLED=true` | Yes |
 
 Safety rules built in:
 
-- It only posts jobs Tally Monitor hands out, and those are always Finance-approved (approval is bound to the exact voucher).
+- It only posts jobs Tally Monitor hands out. Those jobs were approved in Kissflow; this app does not add another approval.
 - Every request names the company explicitly (`SVCURRENTCOMPANY`), so whichever company is on screen in Tally does not matter.
 - Before importing, it checks that the company is open and that no voucher with the same reference already exists. If one exists, it reports that voucher instead of posting twice.
 - A voucher counts as posted only after the agent reads it back by reference and Tally Monitor matches date, type, ledgers and amounts. If the outcome is uncertain (timeout, dropped connection, duplicates), the job goes to **reconciliation** and is never retried blindly.
@@ -74,7 +74,7 @@ ALLOWED_COMPANIES=Your Test Company Name       # exact Tally name(s), comma sepa
 
 ### LAN test (API running on a developer PC)
 
-Until Phase 8 deploys Tally Monitor to the cloud, the API can run on a PC on the same network:
+Phase 8 has deployed Tally Monitor to the cloud. For a LAN test, the API can still run on a PC on the same network:
 
 - On the **PC running the API**, allow port 4000 inbound (admin PowerShell):
   `New-NetFirewallRule -DisplayName "Tally Monitor dev API" -Direction Inbound -LocalPort 4000 -Protocol TCP -Action Allow -Profile Private`
@@ -106,18 +106,17 @@ In Tally Monitor you should see:
 ## 7. First posting test
 
 1. Stop the agent (Ctrl+C) and set `POSTING_ENABLED=true` (keep `ALLOWED_COMPANIES` on the test company). Start `run.cmd` again.
-2. In Tally Monitor, bring in a small expense for the test company, using Kissflow or **Applications → (app) → Manual import**. It validates automatically and then waits for approval.
-3. A **different** user with the Finance Approver role approves it in **Processing Queue**.
-4. Within about 10 seconds the agent logs `Voucher verified in Tally` and the job turns **POSTED**, with the Tally voucher number and MasterID.
-5. Check TallyPrime's **Day Book** for that date. To check from the command line:
+2. In Tally Monitor, bring in a small expense for the test company, using Kissflow or **Applications → (app) → Manual import**. It validates automatically and, when the voucher is complete, becomes ready to post. There is no approval step in this app.
+3. Within about 10 seconds the agent logs `Voucher verified in Tally` and the job turns **POSTED**, with the Tally voucher number and MasterID.
+4. Check TallyPrime's **Day Book** for that date. To check from the command line:
    `node src\cli.js find-voucher --company "Your Test Company Name" --reference "<voucher reference>" --date 2026-10-31`
 
 ## 8. Ledger creation test (optional)
 
-Set `MASTER_CREATION_ENABLED=true`. When an expense needs a ledger that doesn't exist, Tally Monitor raises a **master request**. After a Finance approver approves it (Ledgers → Master requests), the agent:
+Set `MASTER_CREATION_ENABLED=true`. When an expense needs a ledger that doesn't exist, Tally Monitor queues a **master request** and the agent creates it without an in-app approval. The agent:
 
 1. checks whether the ledger already exists;
-2. creates it under the approved group;
+2. creates it under the requested group;
 3. reads it back and marks it **Verified**.
 
 Blocked expenses then continue automatically. If Tally refuses (for example, the group doesn't exist), the request shows **Failed** with Tally's message. Fix the cause, then use **Retry creation**.

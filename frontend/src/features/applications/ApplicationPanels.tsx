@@ -89,8 +89,8 @@ export function ApplicationEditDialog({ app, open, onClose }: { app: Application
               </TextField>
             )}
           />
-          <TextField {...register('kissflowAccount')} label="Kissflow account" />
-          <TextField {...register('kissflowAppId')} label="Kissflow application ID" />
+          <TextField {...register('kissflowAccount')} label="Source account" />
+          <TextField {...register('kissflowAppId')} label="Source application ID" />
           <TextField {...register('kissflowProcessId')} label="Process / flow ID" />
         </Box>
       </DialogContent>
@@ -168,7 +168,7 @@ export function IntegrationPanel({ app, canManage }: { app: Application; canMana
       <Stack spacing={3} sx={{ maxWidth: 860 }}>
         {app.integrationMode === 'WEBHOOK' && app.webhookUrl && (
           <Alert severity="info" sx={{ borderRadius: 3 }}>
-            <b>Kissflow setup:</b> in the Kissflow integration, add a <b>Run JavaScript</b> step that builds the Tally Monitor payload (see <code>docs/KISSFLOW-SETUP.md</code>), then an <b>HTTP</b> step: method <code>POST</code>, the URL below, header <code>Content-Type: application/json</code>{' '}
+            <b>Source setup:</b> have the source application POST the Tally Monitor payload to the URL below with header <code>Content-Type: application/json</code>{' '}
             {app.authMethod === 'BEARER_TOKEN' ? (
               <>
                 and <code>Authorization: Bearer &lt;webhook token&gt;</code>
@@ -178,7 +178,7 @@ export function IntegrationPanel({ app, canManage }: { app: Application; canMana
                 and <code>X-Signature: hex(HMAC-SHA256(secret, body))</code>
               </>
             )}
-            , body = the Run Script output. Successful deliveries return <code>202</code>; duplicates return <code>200</code>; every request is listed under API Logs.
+            . Successful deliveries return <code>202</code>; duplicates return <code>200</code>; every request is listed under API Logs.
           </Alert>
         )}
         {app.integrationMode === 'API' && canManage && <SyncCard app={app} />}
@@ -189,8 +189,8 @@ export function IntegrationPanel({ app, canManage }: { app: Application; canMana
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ alignItems: { sm: 'center' } }}>
               <Typography variant="body2" color="text.secondary" sx={{ flex: 1 }}>
                 {app.authMethod === 'HMAC_SHA256'
-                  ? 'Kissflow must sign each request body with HMAC-SHA256 using the signing secret and send it in the X-Signature header.'
-                  : 'Kissflow must send the token in the Authorization: Bearer header.'}{' '}
+                  ? 'The source application must sign each request body with HMAC-SHA256 using the signing secret and send it in the X-Signature header.'
+                  : 'The source application must send the token in the Authorization: Bearer header.'}{' '}
                 {storedCreds.find((c) => c.type === 'WEBHOOK_SECRET') ? `Current secret ${storedCreds.find((c) => c.type === 'WEBHOOK_SECRET')!.hint}, created ${formatDateTime(storedCreds.find((c) => c.type === 'WEBHOOK_SECRET')!.createdAt)}.` : 'No secret yet.'}
               </Typography>
               {canManage && (
@@ -227,7 +227,7 @@ export function IntegrationPanel({ app, canManage }: { app: Application; canMana
           />
           {v.integrationMode === 'API' && (
             <Box sx={{ display: 'grid', gap: 2.5, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, mt: 2 }}>
-              <TextField {...register('apiEndpoint')} label="Kissflow API endpoint" disabled={!canManage} sx={{ gridColumn: '1 / -1' }} />
+              <TextField {...register('apiEndpoint')} label="Source API endpoint" disabled={!canManage} sx={{ gridColumn: '1 / -1' }} />
               {storedCreds.some((c) => c.type === 'API_KEY' || c.type === 'BEARER_TOKEN') && (
                 <Alert severity="success" sx={{ gridColumn: '1 / -1', borderRadius: 3 }}>
                   Credentials stored ({storedCreds.filter((c) => c.type !== 'WEBHOOK_SECRET').map((c) => `${c.label ?? c.type} ${c.hint ?? ''}`).join(', ')}). Enter new values only to replace them.
@@ -253,7 +253,7 @@ export function IntegrationPanel({ app, canManage }: { app: Application; canMana
       <ConfirmDialog
         open={confirmRotate}
         title="Regenerate webhook secret?"
-        message="The current secret stops working immediately. Update the Kissflow integration with the new secret right away to avoid rejected requests."
+        message="The current secret stops working immediately. Update the source application with the new secret right away to avoid rejected requests."
         confirmLabel="Regenerate"
         loading={rotate.isPending}
         onConfirm={() => rotate.mutate(undefined)}
@@ -262,7 +262,7 @@ export function IntegrationPanel({ app, canManage }: { app: Application; canMana
       <SecretDialog
         open={Boolean(secret)}
         title="New webhook secret"
-        description="Update the Kissflow integration with this secret."
+        description="Update the source application with this secret."
         fields={[{ label: 'Webhook URL', value: app.webhookUrl ?? '' }, { label: app.authMethod === 'HMAC_SHA256' ? 'HMAC signing secret' : 'Bearer token', value: secret ?? '', secret: true }]}
         onClose={() => setSecret(null)}
       />
@@ -279,7 +279,7 @@ function SyncCard({ app }: { app: Application }) {
   return (
     <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ alignItems: { sm: 'center' }, p: 2, borderRadius: 3, border: (t) => `1px dashed ${t.palette.divider}` }}>
       <Box sx={{ flex: 1 }}>
-        <Typography variant="subtitle1">Pull from Kissflow API</Typography>
+        <Typography variant="subtitle1">Pull from source API</Typography>
         <Typography variant="body2" color="text.secondary">
           {result
             ? `Fetched ${result.fetched}: ${result.accepted} accepted, ${result.duplicate} duplicate, ${result.rejected} rejected, ${result.failed} failed.`
@@ -411,7 +411,7 @@ export function CompanyLinksPanel({ app, canManage }: { app: Application; canMan
                 </MenuItem>
               ))}
             </TextField>
-            <TextField label="Source company key" value={key} onChange={(e) => setKey(e.target.value)} helperText="Value in the Kissflow payload that identifies this company" />
+            <TextField label="Source company key" value={key} onChange={(e) => setKey(e.target.value)} helperText="Value in the source payload that identifies this company" />
           </Stack>
         </DialogContent>
         <DialogActions sx={{ p: 2.5 }}>

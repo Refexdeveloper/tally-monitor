@@ -27,8 +27,8 @@ export function VoucherPreviewSection({ expenseId, companyId }: { expenseId: str
     invalidate: [['expenses'], ['jobs'], ['master-requests'], ['ledgers'], ['dashboard']],
     onSuccess: (r) => {
       const label = humanize(r.status);
-      if (r.outcome === 'OK') toast.success(`Validated: ${label}${r.status === 'AWAITING_APPROVAL' ? ' (Finance approval required)' : ''}`);
-      else toast.warning(`${label}${r.masterRequestsCreated ? `; ${r.masterRequestsCreated} master request(s) raised for Finance` : ''}`, 'Validation incomplete');
+      if (r.outcome === 'OK') toast.success(`Queued: ${label}`);
+      else toast.warning(`${label}${r.masterRequestsCreated ? `; ${r.masterRequestsCreated} ledger(s) queued for Tally` : ''}`, 'Not ready to post');
     },
   });
 
@@ -62,7 +62,7 @@ export function VoucherPreviewSection({ expenseId, companyId }: { expenseId: str
       ) : (
         <Stack spacing={2}>
           <Alert severity={OUTCOME[q.data.outcome].severity} sx={{ borderRadius: 3 }}>
-            {OUTCOME[q.data.outcome].text} {q.data.outcome === 'OK' && (q.data.approvalRequired ? 'Finance approval is required before posting.' : 'Below the approval threshold.')}
+            {OUTCOME[q.data.outcome].text} {q.data.outcome === 'OK' && 'It will be posted to Tally by the Bridge Agent.'}
           </Alert>
           {q.data.issues.length > 0 && (
             <Stack spacing={0.75}>
@@ -107,7 +107,7 @@ export function VoucherPreviewSection({ expenseId, companyId }: { expenseId: str
             <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
               <Chip size="small" variant="outlined" label={`Job: ${humanize(q.data.job.status)}`} />
               <Typography variant="caption" color="text.secondary">
-                Preview reflects current mappings and ledgers. “Validate & save” locks it into the job; posting needs Finance approval (Phase 5).
+                Preview reflects current mappings and ledgers. “Validate & save” locks it into the job so the Bridge Agent can post it.
               </Typography>
             </Stack>
           )}

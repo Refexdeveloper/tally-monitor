@@ -49,4 +49,4 @@ Against the live `tally_monitor` database:
 
 ## Next
 
-Phase 8 – Deployment: Dockerfiles, Cloud Build, Cloud Run, Cloud SQL, Secret Manager, Windows agent installer packaging.
+None. Phase 8 (Deployment) is delivered.

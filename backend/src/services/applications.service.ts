@@ -501,7 +501,7 @@ export async function testConnection(ctx: AuthContext, uuid: string, req: Reques
     checks.push(
       app.lastRequestAt
         ? { name: 'Last request', status: 'PASS', message: `Last webhook received ${app.lastRequestAt.toISOString()}` }
-        : { name: 'Last request', status: 'WARN', message: 'No webhook received yet. Configure the Kissflow integration with the webhook URL and secret.' },
+        : { name: 'Last request', status: 'WARN', message: 'No webhook received yet. Configure the source application with the webhook URL and secret.' },
     );
   } else if (app.integrationMode === 'API') {
     const cred = await ApplicationCredential.unscoped().findOne({
@@ -515,7 +515,7 @@ export async function testConnection(ctx: AuthContext, uuid: string, req: Reques
     else {
       const url = new URL(app.apiEndpoint);
       if (url.protocol !== 'https:' || !hostAllowed(url.hostname)) {
-        checks.push({ name: 'Endpoint', status: 'FAIL', message: `Host ${url.hostname} is not in the allowed Kissflow hosts (${env.kissflowAllowedHosts.join(', ')})` });
+        checks.push({ name: 'Endpoint', status: 'FAIL', message: `Host ${url.hostname} is not in the allowed source hosts (${env.kissflowAllowedHosts.join(', ')})` });
       } else {
         const secret = decryptSecret(cred.encryptedValue, env.encryptionKey);
         const headers: Record<string, string> =
@@ -531,13 +531,13 @@ export async function testConnection(ctx: AuthContext, uuid: string, req: Reques
           const ms = Date.now() - t0;
           checks.push(
             res.status >= 200 && res.status < 300
-              ? { name: 'Kissflow API', status: 'PASS', message: `HTTP ${res.status} in ${ms} ms` }
+              ? { name: 'Source API', status: 'PASS', message: `HTTP ${res.status} in ${ms} ms` }
               : res.status === 401 || res.status === 403
-                ? { name: 'Kissflow API', status: 'FAIL', message: `Credentials rejected (HTTP ${res.status})` }
-                : { name: 'Kissflow API', status: 'WARN', message: `Endpoint answered HTTP ${res.status} in ${ms} ms` },
+                ? { name: 'Source API', status: 'FAIL', message: `Credentials rejected (HTTP ${res.status})` }
+                : { name: 'Source API', status: 'WARN', message: `Endpoint answered HTTP ${res.status} in ${ms} ms` },
           );
         } catch (err) {
-          checks.push({ name: 'Kissflow API', status: 'FAIL', message: `Request failed: ${(err as Error).message}` });
+          checks.push({ name: 'Source API', status: 'FAIL', message: `Request failed: ${(err as Error).message}` });
         }
       }
     }

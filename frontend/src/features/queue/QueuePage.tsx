@@ -1,30 +1,27 @@
-import { Box, Button, Card, Checkbox, Chip, MenuItem, Stack, TextField, Typography } from '@mui/material';
+import { Box, Card, Chip, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
-import { Bot, CheckCheck, Cog, ListOrdered, Pause, Skull } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { Bot, Cog, ListOrdered, Pause, Skull } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import type { JobRow } from '@/api/adminTypes';
 import { applicationsApi, companiesApi, recordsApi, tallyApi } from '@/api/adminEndpoints';
 import { toApiError } from '@/api/client';
 import { queueApi } from '@/api/queueEndpoints';
 import type { JobStatus } from '@/api/types';
-import { ConfirmDialog } from '@/components/common/Dialogs';
 import { IconTile } from '@/components/common/IconTile';
 import { PageHeader } from '@/components/common/PageHeader';
 import { JobStatusChip, StatusDot } from '@/components/common/StatusChip';
 import { DataTable, type Column } from '@/components/data/DataTable';
 import { SearchToolbar } from '@/components/data/SearchToolbar';
 import { JOB_STATUS_META } from '@/config/status';
-import { useApiMutation } from '@/hooks/useApiMutation';
 import { useListState } from '@/hooks/useListState';
 import { useAuthStore } from '@/stores/auth';
 import { brand } from '@/theme/theme';
 import { formatDateTime, formatMoney, formatNumber, timeAgo } from '@/utils/format';
 import { JobActionsMenu } from './JobActions';
 
-const ORDER: JobStatus[] = ['RECEIVED', 'MAPPING_REQUIRED', 'MASTER_CREATION_REQUIRED', 'VALIDATION_FAILED', 'AWAITING_APPROVAL', 'READY_TO_POST', 'PROCESSING', 'RETRY_PENDING', 'FAILED', 'RECONCILIATION_REQUIRED', 'POSTED', 'CANCELLED'];
+const ORDER: JobStatus[] = ['RECEIVED', 'MAPPING_REQUIRED', 'MASTER_CREATION_REQUIRED', 'VALIDATION_FAILED', 'READY_TO_POST', 'PROCESSING', 'RETRY_PENDING', 'FAILED', 'RECONCILIATION_REQUIRED', 'POSTED', 'CANCELLED'];
 
 function WorkerBar() {
   const theme = useTheme();
@@ -50,7 +47,7 @@ function WorkerBar() {
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center', ml: 'auto' }}>
           <Bot size={18} />
           <Typography variant="body2" color={online ? 'success.main' : 'text.secondary'} sx={{ fontWeight: 600 }}>
-            {agents.data?.length ? `${online}/${agents.data.filter((a) => a.status !== 'REVOKED').length} Bridge Agents online` : 'No Bridge Agent registered: approved jobs wait until one connects'}
+            {agents.data?.length ? `${online}/${agents.data.filter((a) => a.status !== 'REVOKED').length} Bridge Agents online` : 'No Bridge Agent registered: jobs wait until one connects'}
           </Typography>
         </Stack>
       )}
@@ -61,38 +58,14 @@ function WorkerBar() {
 export function QueuePage() {
   const navigate = useNavigate();
   const theme = useTheme();
-  const canApprove = useAuthStore((s) => s.hasPermission('jobs.approve'));
   const list = useListState({ sort: 'createdAt', statusGroup: 'open' });
-  const [selected, setSelected] = useState<string[]>([]);
-  const [confirmBulk, setConfirmBulk] = useState(false);
   const summary = useQuery({ queryKey: ['queue', 'summary'], queryFn: queueApi.summary, refetchInterval: 15_000 });
   const q = useQuery({ queryKey: ['jobs', 'queue', list.params], queryFn: () => recordsApi.jobs(list.params), placeholderData: (p) => p, refetchInterval: 15_000 });
   const companies = useQuery({ queryKey: ['companies', 'all'], queryFn: () => companiesApi.list({ pageSize: 100, sort: 'name', order: 'asc' }) });
   const apps = useQuery({ queryKey: ['applications', 'all'], queryFn: () => applicationsApi.list({ pageSize: 100, sort: 'name', order: 'asc' }) });
-  const bulk = useApiMutation(() => queueApi.bulkApprove(selected), {
-    success: (r) => `${r.approved} approved${r.failed ? `, ${r.failed} skipped` : ''}`,
-    invalidate: [['jobs'], ['queue'], ['expenses'], ['dashboard']],
-    onSuccess: () => {
-      setSelected([]);
-      setConfirmBulk(false);
-    },
-  });
-
-  const approvable = useMemo(() => (q.data?.items ?? []).filter((j) => j.status === 'AWAITING_APPROVAL' && !j.isPaused), [q.data]);
-  const toggle = (id: string) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
   const activeStatus = list.params.status as JobStatus | undefined;
 
   const columns: Column<JobRow>[] = [
-    ...(canApprove
-      ? [
-          {
-            key: 'select',
-            header: <Checkbox size="small" checked={approvable.length > 0 && approvable.every((j) => selected.includes(j.id))} indeterminate={selected.length > 0 && !approvable.every((j) => selected.includes(j.id))} onChange={(e) => setSelected(e.target.checked ? approvable.map((j) => j.id) : [])} disabled={!approvable.length} />,
-            width: 40,
-            render: (j: JobRow) => <Checkbox size="small" checked={selected.includes(j.id)} disabled={j.status !== 'AWAITING_APPROVAL' || j.isPaused} onClick={(e) => e.stopPropagation()} onChange={() => toggle(j.id)} />,
-          },
-        ]
-      : []),
     {
       key: 'job',
       header: 'Job / expense',
@@ -135,15 +108,7 @@ export function QueuePage() {
       <PageHeader
         icon={<IconTile icon={ListOrdered} color={brand.sky.main} size={52} />}
         title="Processing Queue"
-        subtitle={summary.data ? `${formatNumber(summary.data.total)} jobs · ${formatNumber(summary.data.byStatus.AWAITING_APPROVAL ?? 0)} awaiting approval · ${formatNumber(summary.data.deadLetter)} dead-lettered` : 'Persistent MySQL-backed posting queue'}
-        actions={
-          canApprove &&
-          selected.length > 0 && (
-            <Button variant="contained" color="success" startIcon={<CheckCheck size={18} />} onClick={() => setConfirmBulk(true)}>
-              Approve {selected.length} selected
-            </Button>
-          )
-        }
+        subtitle={summary.data ? `${formatNumber(summary.data.total)} jobs · ${formatNumber(summary.data.byStatus.READY_TO_POST ?? 0)} queued · ${formatNumber(summary.data.deadLetter)} dead-lettered` : 'Persistent MySQL-backed posting queue'}
       />
       <WorkerBar />
       <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mb: 2 }}>
@@ -205,17 +170,8 @@ export function QueuePage() {
         }
       />
       <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.5, color: theme.palette.text.secondary }}>
-        Approved jobs are posted by the Bridge Agent one company at a time. Anything that may have reached Tally without verification waits in Reconciliation and is never retried automatically.
+        Ready jobs are posted by the Bridge Agent one company at a time. Anything that may have reached Tally without verification waits in Reconciliation and is never retried automatically.
       </Typography>
-      <ConfirmDialog
-        open={confirmBulk}
-        title={`Approve ${selected.length} job(s)?`}
-        message="Each approval is tied to the exact voucher shown in its preview. Jobs you imported yourself are skipped (separation of duties)."
-        confirmLabel="Approve"
-        loading={bulk.isPending}
-        onConfirm={() => bulk.mutate(undefined)}
-        onClose={() => setConfirmBulk(false)}
-      />
     </>
   );
 }

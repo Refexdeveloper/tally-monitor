@@ -117,16 +117,6 @@ function Jobs({ e }: { e: ExpenseDetail }) {
               <b>{j.errorCode}</b> {j.errorMessage}
             </Alert>
           )}
-          {j.approvedAt && (
-            <Typography variant="body2" color="text.secondary">
-              Approved by {j.approvedBy ?? 'unknown'} {timeAgo(j.approvedAt)}
-            </Typography>
-          )}
-          {j.rejectionReason && (
-            <Typography variant="body2" color="error">
-              Rejected: {j.rejectionReason}
-            </Typography>
-          )}
           {j.attempts_.length > 0 && (
             <Table size="small" sx={{ mt: 1 }}>
               <TableHead>
@@ -188,7 +178,6 @@ export function ExpenseDetailPage() {
         subtitle={
           <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }} useFlexGap>
             <JobStatusChip status={e.status} />
-            <Chip size="small" variant="outlined" color={e.approvalStatus === 'APPROVED' ? 'success' : 'warning'} label={`Kissflow: ${humanize(e.approvalStatus)}`} />
             <span>
               {e.company.name} · received {timeAgo(e.receivedAt)}
             </span>
@@ -211,7 +200,7 @@ export function ExpenseDetailPage() {
               <Field label="Tax" value={formatMoney(e.taxAmount, e.currency)} />
               <Field label="Cost centre" value={e.costCentre} />
               <Field label="Voucher type" value={e.voucherKind ? VOUCHER_KIND_LABELS[e.voucherKind] : 'Decided at validation'} />
-              <Field label="Kissflow request ID" value={<code>{e.kissflowRequestId}</code>} />
+              <Field label="Source request ID" value={<code>{e.kissflowRequestId}</code>} />
               <Field label="Request number" value={e.requestNumber} />
               <Box sx={{ gridColumn: '1 / -1' }}>
                 <Field label="Description" value={e.description} />
@@ -259,7 +248,7 @@ export function ExpenseDetailPage() {
           <Section title="Validation" delay={0.05}>
             {warnings.length === 0 ? (
               <Alert severity="success" sx={{ borderRadius: 3 }}>
-                Intake checks passed: approved in Kissflow, routed to an active company, mapped without errors.
+                Intake checks passed: routed to an active company and mapped without errors.
               </Alert>
             ) : (
               <Stack spacing={1}>

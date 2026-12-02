@@ -74,7 +74,7 @@ export const NAV_SECTIONS: NavSection[] = [
         icon: AppWindow,
         permission: 'applications.view',
         phase: 2,
-        description: 'Register Kissflow applications and connect them to group companies.',
+        description: 'Register source applications and connect them to group companies.',
         capabilities: [
           'Add Application wizard with webhook, API and manual modes',
           'Encrypted credentials and integration secret rotation',
@@ -106,7 +106,7 @@ export const NAV_SECTIONS: NavSection[] = [
         icon: ReceiptText,
         permission: 'expenses.view',
         phase: 3,
-        description: 'Every expense received from Kissflow, normalized and traceable.',
+        description: 'Every expense received from a source application, normalized and traceable.',
         capabilities: [
           'Filterable listing by company, application, date, amount and status',
           'Original payload, normalized data, line items and tax details',
@@ -124,7 +124,7 @@ export const NAV_SECTIONS: NavSection[] = [
         phase: 5,
         description: 'Persistent MySQL-backed job queue with controlled state transitions.',
         capabilities: [
-          'Approve, reject, retry, pause, resume and cancel jobs',
+          'Retry, pause, resume, cancel and reconcile jobs',
           'Per-company serialization, locking and worker heartbeat',
           'Exponential backoff, dead-letter handling and idempotency',
           'Reconciliation before any ambiguous retry',
@@ -148,7 +148,7 @@ export const NAV_SECTIONS: NavSection[] = [
           'Synced Tally ledgers per company',
           'Configurable category to ledger mappings',
           'Unmapped ledger detection',
-          'Finance-approved ledger creation with read-back verification',
+          'Missing ledgers are created in Tally and read back',
         ],
       },
       {
@@ -223,8 +223,8 @@ export const NAV_SECTIONS: NavSection[] = [
         icon: Users,
         permission: 'users.view',
         phase: 2,
-        description: 'Users, roles, permissions and company-level access.',
-        capabilities: ['Invite and deactivate users', 'Configurable role permissions', 'Company access assignment'],
+        description: 'Admin only. Create users and assign Admin or User.',
+        capabilities: ['Create and deactivate users', 'Assign Admin or User', 'Company access assignment'],
       },
       {
         key: 'settings',
@@ -234,8 +234,8 @@ export const NAV_SECTIONS: NavSection[] = [
         icon: Settings,
         permission: 'settings.view',
         phase: 2,
-        description: 'Queue, posting and integration settings.',
-        capabilities: ['Retry and concurrency policies', 'Approval policies', 'Security and session settings'],
+        description: 'Admin only. Queue, posting and integration settings, plus user accounts.',
+        capabilities: ['Retry and concurrency policies', 'User accounts', 'Security and session settings'],
       },
     ],
   },

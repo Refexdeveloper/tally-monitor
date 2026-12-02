@@ -16,7 +16,7 @@ export interface TargetFieldDef {
 }
 
 export const TARGET_FIELDS: TargetFieldDef[] = [
-  { field: 'sourceTransactionId', label: 'Source transaction ID', group: 'header', required: true, transform: 'text', description: 'Unique, immutable item id in Kissflow (e.g. _id). Drives duplicate detection.' },
+  { field: 'sourceTransactionId', label: 'Source transaction ID', group: 'header', required: true, transform: 'text', description: 'Unique, immutable item id in the source application. Drives duplicate detection.' },
   { field: 'requestNumber', label: 'Request number', group: 'header', required: false, transform: 'text', description: 'Human-readable request number (e.g. Expense_ID).' },
   { field: 'companyKey', label: 'Company key', group: 'header', required: true, transform: 'text', description: 'Matched against the source company key of a connected company (e.g. Req_Entity).' },
   { field: 'expenseDate', label: 'Expense date', group: 'header', required: true, transform: 'date', description: 'Accounting date of the expense.' },
@@ -451,7 +451,7 @@ export const MAPPING_TEMPLATES: MappingTemplate[] = [
   {
     id: 'tally-monitor-v1',
     name: 'Tally Monitor canonical payload (recommended)',
-    description: 'Use with the Kissflow Run Script in docs/KISSFLOW-SETUP.md, which builds a small, explicit payload with one line per category.',
+    description: 'Small, explicit payload with one line per category. Use this for any source application.',
     mappings: [
       { targetField: 'sourceTransactionId', sourcePath: 'source_transaction_id' },
       { targetField: 'requestNumber', sourcePath: 'request_number' },
@@ -481,8 +481,8 @@ export const MAPPING_TEMPLATES: MappingTemplate[] = [
   },
   {
     id: 'kissflow-expense-raw',
-    name: 'Kissflow Expense Management (raw item)',
-    description: 'Maps the default Kissflow integration output directly. Review the amount and company fields with Finance before going live.',
+    name: 'Source application (raw item)',
+    description: 'Maps a source item that already uses common expense field names. Check the amount and company fields before going live.',
     mappings: [
       { targetField: 'sourceTransactionId', sourcePath: '_id' },
       { targetField: 'requestNumber', sourcePath: 'Expense_ID|_request_number' },

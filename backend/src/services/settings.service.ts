@@ -25,18 +25,6 @@ export const SETTING_DEFS: Record<string, SettingDef> = {
   'queue.lock_ttl_seconds': { label: 'Job lock lease', type: 'integer', unit: 'seconds', min: 30, max: 3600, schema: z.number().int().min(30).max(3600) },
   'queue.serialize_per_company': { label: 'Serialize postings per company', type: 'boolean', schema: z.boolean() },
   'queue.auto_validate': { label: 'Auto-validate received jobs', type: 'boolean', schema: z.boolean() },
-  'posting.require_finance_approval': {
-    label: 'Require Finance approval policy',
-    type: 'boolean',
-    schema: z.boolean(),
-    locked: { value: true, reason: 'Unapproved financial transactions must never be posted. Configure thresholds per voucher configuration instead.' },
-  },
-  'masters.allow_auto_creation': {
-    label: 'Automatic master creation',
-    type: 'boolean',
-    schema: z.boolean(),
-    locked: { value: false, reason: 'Ledgers and other masters are only created after explicit Finance approval.' },
-  },
 };
 
 export const settingUpdateSchema = z.object({ value: z.unknown() });

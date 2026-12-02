@@ -9,7 +9,7 @@ export function BridgeIllustration({ width = '100%' }: { width?: number | string
     reduce ? {} : { animate: { y: [0, -dy, 0] }, transition: { duration: 4, repeat: Infinity, ease: 'easeInOut' as const, delay } };
 
   return (
-    <svg viewBox="0 0 520 440" width={width} role="img" aria-label="Kissflow expenses travelling securely into TallyPrime">
+    <svg viewBox="0 0 520 440" width={width} role="img" aria-label="Source expenses travelling securely into TallyPrime">
       <defs>
         <linearGradient id="bi-cloud" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#FFFFFF" />

@@ -1,6 +1,6 @@
 import { Alert, Autocomplete, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, FormControlLabel, IconButton, MenuItem, Stack, Switch, TextField, Tooltip, Typography } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
-import { BookPlus, Check, CircleCheck, Hammer, Link2, Pencil, Plus, Power, RotateCcw, Trash2, Upload, X } from 'lucide-react';
+import { BookPlus, CircleCheck, Hammer, Link2, Pencil, Plus, Power, RotateCcw, Trash2, Upload } from 'lucide-react';
 import { useState } from 'react';
 import type { LedgerMappingRow, LedgerRow, MasterRequest, MasterStatus, MissingLedger, UnmappedCategory } from '@/api/accountingTypes';
 import { ledgersApi } from '@/api/accountingEndpoints';
@@ -196,7 +196,7 @@ export function MappingDialog({ companyId, mapping, preset, onClose }: { company
       <DialogHeader title={mapping ? 'Edit ledger mapping' : 'Map category to ledger'} subtitle="Mappings are company-specific. An application-specific mapping overrides the company-wide one." onClose={onClose} />
       <DialogContent>
         <Stack spacing={2.5} sx={{ pt: 1 }}>
-          <TextField label="Kissflow expense category" value={category} onChange={(e) => setCategory(e.target.value)} helperText="Exactly as it arrives in the payload, e.g. Food Claim" autoFocus={!preset} />
+          <TextField label="Source expense category" value={category} onChange={(e) => setCategory(e.target.value)} helperText="Exactly as it arrives in the payload, e.g. Food Claim" autoFocus={!preset} />
           <LedgerAutocomplete companyId={companyId} value={ledger} onChange={setLedger} />
           <TextField select label="Applies to" value={appId} onChange={(e) => setAppId(e.target.value)}>
             <MenuItem value="">All applications (company-wide)</MenuItem>
@@ -239,7 +239,7 @@ export function MappingsPanel({ companyId }: { companyId: string }) {
         error={q.error ? toApiError(q.error).message : null}
         onRetry={() => void q.refetch()}
         emptyTitle="No ledger mappings"
-        emptyText="Map each Kissflow expense category to the Tally ledger it should be debited to."
+        emptyText="Map each source expense category to the Tally ledger it should be debited to."
         toolbar={
           <SearchToolbar value={search} onChange={setSearch} placeholder="Search category or ledger">
             {canManage && (
@@ -250,7 +250,7 @@ export function MappingsPanel({ companyId }: { companyId: string }) {
           </SearchToolbar>
         }
         columns={[
-          { key: 'cat', header: 'Kissflow category', render: (m) => <Typography variant="subtitle2">{m.sourceCategory}</Typography> },
+          { key: 'cat', header: 'Source category', render: (m) => <Typography variant="subtitle2">{m.sourceCategory}</Typography> },
           {
             key: 'ledger',
             header: 'Tally ledger',
@@ -340,13 +340,13 @@ function RequestDialog({ companyId, preset, onClose }: { companyId: string; pres
   const [type, setType] = useState<'LEDGER' | 'PARTY_LEDGER' | 'BANK_LEDGER'>('LEDGER');
   const [notes, setNotes] = useState('');
   const save = useApiMutation(() => ledgersApi.createRequest({ companyId, masterType: type, proposedName: name.trim(), proposedParent: parent.trim(), notes: notes || null }), {
-    success: 'Master creation request raised for Finance review',
+    success: 'Queued for the Bridge Agent to create in Tally',
     invalidate: INVALIDATE,
     onSuccess: onClose,
   });
   return (
     <Dialog open onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogHeader title="Request a new ledger" subtitle="A Finance Approver reviews the name and group before anything is created in Tally." onClose={onClose} />
+      <DialogHeader title="Create a ledger in Tally" subtitle="The Bridge Agent creates this ledger in the company. Nothing is held for review." onClose={onClose} />
       <DialogContent>
         <Stack spacing={2.5} sx={{ pt: 1 }}>
           <TextField label="Ledger name (as it should appear in Tally)" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
@@ -356,7 +356,7 @@ function RequestDialog({ companyId, preset, onClose }: { companyId: string; pres
             <MenuItem value="PARTY_LEDGER">Party ledger</MenuItem>
             <MenuItem value="BANK_LEDGER">Bank ledger</MenuItem>
           </TextField>
-          <TextField label="Notes for Finance" value={notes} onChange={(e) => setNotes(e.target.value)} multiline minRows={2} />
+          <TextField label="Notes" value={notes} onChange={(e) => setNotes(e.target.value)} multiline minRows={2} />
         </Stack>
       </DialogContent>
       <DialogActions sx={{ p: 2.5 }}>
@@ -399,7 +399,7 @@ export function MissingLedgersPanel({ companyId }: { companyId: string }) {
                   render: (m: MissingLedger) =>
                     m.openRequest ? null : (
                       <Button size="small" startIcon={<BookPlus size={15} />} onClick={() => setRequesting({ name: m.name, parent: m.usedBy.startsWith('Credit') ? 'Current Liabilities' : m.usedBy.startsWith('Tax') ? 'Duties & Taxes' : 'Indirect Expenses' })}>
-                        Request creation
+                        Create in Tally
                       </Button>
                     ),
                 },
@@ -425,25 +425,14 @@ const STATUS_COLOR: Record<MasterStatus, 'warning' | 'info' | 'error' | 'success
 };
 
 export function MasterRequestsPanel({ companyId }: { companyId: string | null }) {
-  const me = useAuthStore((s) => s.user);
-  const canApprove = useAuthStore((s) => s.hasPermission('masters.approve'));
+  const canManage = useAuthStore((s) => s.hasPermission('ledgers.manage'));
   const canRequest = useAuthStore((s) => s.hasPermission('masters.request'));
   const list = useListState({ pageSize: 25, status: 'open' });
-  const [reviewing, setReviewing] = useState<{ r: MasterRequest; decision: 'approve' | 'reject' } | null>(null);
-  const [notes, setNotes] = useState('');
   const [editing, setEditing] = useState<MasterRequest | null>(null);
   const [creating, setCreating] = useState<MasterRequest | null>(null);
   const [newRequest, setNewRequest] = useState(false);
   const q = useQuery({ queryKey: ['master-requests', companyId, list.params], queryFn: () => ledgersApi.requests({ ...list.params, companyId: companyId ?? undefined }), placeholderData: (p) => p });
 
-  const review = useApiMutation((v: { r: MasterRequest; decision: 'approve' | 'reject' }) => (v.decision === 'approve' ? ledgersApi.approve(v.r.id, notes || undefined) : ledgersApi.reject(v.r.id, notes)), {
-    success: (r) => (r.status === 'APPROVED' ? 'Approved; it will be created by the Bridge Agent (or mark it created once done in Tally)' : 'Request rejected'),
-    invalidate: INVALIDATE,
-    onSuccess: () => {
-      setReviewing(null);
-      setNotes('');
-    },
-  });
   const markCreated = useApiMutation((r: MasterRequest) => ledgersApi.markCreated(r.id), { success: 'Ledger registered; revalidate blocked expenses to continue', invalidate: INVALIDATE, onSuccess: () => setCreating(null) });
   const retryCreation = useApiMutation((r: MasterRequest) => ledgersApi.retryCreation(r.id), { success: 'Sent back to the Bridge Agent for creation', invalidate: INVALIDATE });
 
@@ -473,7 +462,7 @@ export function MasterRequestsPanel({ companyId }: { companyId: string | null })
             </TextField>
             {canRequest && companyId && (
               <Button variant="contained" startIcon={<BookPlus size={16} />} onClick={() => setNewRequest(true)}>
-                Request ledger
+                Create ledger
               </Button>
             )}
           </SearchToolbar>
@@ -514,7 +503,6 @@ export function MasterRequestsPanel({ companyId }: { companyId: string | null })
             header: '',
             align: 'right',
             render: (r) => {
-              const own = r.requestedById === me?.uuid;
               return (
                 <Stack direction="row" spacing={0.5} sx={{ justifyContent: 'flex-end' }}>
                   {r.status === 'PENDING_REVIEW' && canRequest && (
@@ -524,32 +512,14 @@ export function MasterRequestsPanel({ companyId }: { companyId: string | null })
                       </IconButton>
                     </Tooltip>
                   )}
-                  {r.status === 'PENDING_REVIEW' && canApprove && (
-                    <>
-                      <Tooltip title={own ? 'You raised this request; another approver must review it' : 'Approve'}>
-                        <span>
-                          <IconButton size="small" color="success" disabled={own} onClick={() => setReviewing({ r, decision: 'approve' })}>
-                            <Check size={17} />
-                          </IconButton>
-                        </span>
-                      </Tooltip>
-                      <Tooltip title={own ? 'You raised this request' : 'Reject'}>
-                        <span>
-                          <IconButton size="small" color="error" disabled={own} onClick={() => setReviewing({ r, decision: 'reject' })}>
-                            <X size={17} />
-                          </IconButton>
-                        </span>
-                      </Tooltip>
-                    </>
-                  )}
-                  {r.status === 'APPROVED' && canApprove && (
+                  {r.status === 'APPROVED' && canManage && (
                     <Tooltip title="I have created this ledger in Tally">
                       <IconButton size="small" color="primary" onClick={() => setCreating(r)}>
                         <Hammer size={16} />
                       </IconButton>
                     </Tooltip>
                   )}
-                  {r.status === 'FAILED' && canApprove && (
+                  {r.status === 'FAILED' && canManage && (
                     <Tooltip title={`${r.details?.error ? `Tally: ${r.details.error}. ` : ''}Fix the cause (e.g. group name), then send it to the Bridge Agent again`}>
                       <span>
                         <IconButton size="small" color="warning" disabled={retryCreation.isPending} onClick={() => retryCreation.mutate(r)}>
@@ -565,26 +535,6 @@ export function MasterRequestsPanel({ companyId }: { companyId: string | null })
           },
         ]}
       />
-
-      <Dialog open={Boolean(reviewing)} onClose={() => setReviewing(null)} maxWidth="xs" fullWidth>
-        <DialogHeader title={reviewing?.decision === 'approve' ? 'Approve master creation' : 'Reject master creation'} subtitle={`${reviewing?.r.proposedName} under ${reviewing?.r.proposedParent}`} onClose={() => setReviewing(null)} />
-        <DialogContent>
-          {reviewing?.decision === 'approve' && (
-            <Alert severity="info" sx={{ mb: 2, borderRadius: 3 }}>
-              Approval authorizes creating exactly this ledger in <b>{reviewing.r.company.name}</b>. Edit the name or group first if needed.
-            </Alert>
-          )}
-          <TextField label={reviewing?.decision === 'reject' ? 'Reason (required)' : 'Notes (optional)'} value={notes} onChange={(e) => setNotes(e.target.value)} fullWidth multiline minRows={2} />
-        </DialogContent>
-        <DialogActions sx={{ p: 2.5 }}>
-          <Button color="inherit" onClick={() => setReviewing(null)}>
-            Cancel
-          </Button>
-          <Button variant="contained" color={reviewing?.decision === 'approve' ? 'success' : 'error'} disabled={review.isPending || (reviewing?.decision === 'reject' && !notes.trim())} onClick={() => reviewing && review.mutate(reviewing)}>
-            {reviewing?.decision === 'approve' ? 'Approve' : 'Reject'}
-          </Button>
-        </DialogActions>
-      </Dialog>
 
       {editing && <EditRequestDialog request={editing} onClose={() => setEditing(null)} />}
       <ConfirmDialog

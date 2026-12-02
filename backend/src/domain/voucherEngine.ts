@@ -243,8 +243,8 @@ export function buildVoucher(input: EngineInput): VoucherDraft {
   const voucherNumber =
     cfg?.numberingMode === 'SOURCE_REFERENCE' ? (e.requestNumber ?? e.sourceTransactionId) : cfg?.numberingMode === 'TEMPLATE' && cfg.numberingTemplate ? renderTemplate(cfg.numberingTemplate, vars) : null;
 
-  const amountCents = toCents(e.amount);
-  const approvalRequired = !cfg || cfg.approvalPolicy !== 'ABOVE_THRESHOLD' ? true : cfg.approvalThreshold === null || amountCents > toCents(cfg.approvalThreshold);
+  // Kissflow already approved the expense. This app never adds another approval.
+  const approvalRequired = false;
 
   const errors = issues.filter((i) => i.severity === 'error');
   const blocking = errors.filter((i) => i.code !== 'MAPPING_MISSING' && i.code !== 'LEDGER_MISSING');

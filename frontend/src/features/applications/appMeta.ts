@@ -24,15 +24,15 @@ export const APPLICATION_TYPE_LABELS: Record<ApplicationType, string> = {
 };
 
 export const MODE_LABELS: Record<IntegrationMode, { label: string; text: string }> = {
-  WEBHOOK: { label: 'Webhook', text: 'Kissflow pushes approved items to a unique, signed endpoint.' },
-  API: { label: 'API retrieval', text: 'Tally Monitor pulls approved items from the Kissflow API.' },
+  WEBHOOK: { label: 'Webhook', text: 'The source application pushes items to a unique, signed endpoint.' },
+  API: { label: 'API retrieval', text: 'Tally Monitor pulls items from the source application API.' },
   MANUAL: { label: 'Manual import', text: 'Upload test files; useful while designing mappings.' },
 };
 
 export const AUTH_LABELS: Record<AuthMethod, string> = {
   HMAC_SHA256: 'HMAC-SHA256 signature',
   BEARER_TOKEN: 'Bearer token',
-  API_KEY: 'Kissflow access key',
+  API_KEY: 'Source access key',
   NONE: 'None',
 };
 

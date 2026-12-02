@@ -76,7 +76,7 @@ export function VoucherConfigsPanel({ companyId }: { companyId: string }) {
                     {c.tallyVoucherTypeName}
                   </Typography>
                   <Typography variant="caption" color="text.secondary">
-                    {humanize(c.voucherKind)} · {c.numberingMode === 'TALLY_AUTO' ? 'Tally numbering' : c.numberingMode === 'SOURCE_REFERENCE' ? 'Kissflow number' : c.numberingTemplate}
+                    {humanize(c.voucherKind)} · {c.numberingMode === 'TALLY_AUTO' ? 'Tally numbering' : c.numberingMode === 'SOURCE_REFERENCE' ? 'Source request number' : c.numberingTemplate}
                   </Typography>
                 </Box>
                 <ActiveBadge active={c.isActive} />
@@ -92,7 +92,6 @@ export function VoucherConfigsPanel({ companyId }: { companyId: string }) {
                 <Typography variant="caption">{ruleText(c.taxLedgerRule, 'None')}</Typography>
               </Box>
               <Stack direction="row" spacing={0.75} sx={{ mt: 1.5, flexWrap: 'wrap' }} useFlexGap>
-                <Chip size="small" color="secondary" variant="outlined" label={c.approvalPolicy === 'ABOVE_THRESHOLD' ? `Approval above ${formatMoney(c.approvalThreshold ?? '0', 'INR', { compact: true })}` : 'Finance approval always'} />
                 {c.costCentreEnabled && <Chip size="small" variant="outlined" label="Cost centres" />}
                 {c.billAllocationEnabled && <Chip size="small" variant="outlined" label="Bill allocation" />}
                 {c.usage.defaultFor.map((a) => (

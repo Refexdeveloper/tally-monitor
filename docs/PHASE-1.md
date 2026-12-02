@@ -38,4 +38,4 @@
 - Verified against the local MySQL 8 instance: all 6 migrations applied, the append-only audit triggers reject `UPDATE` and `DELETE`, and login, refresh rotation, replay handling, logout revocation and all four dashboard endpoints return live data.
 - Password-reset email requires SMTP settings; without them, development logs the link and production logs only a warning.
 - The demo seeder cannot be undone, because `audit_logs` is append-only. Recreate the development database to reset it.
-- Docker, Cloud Build and Cloud Run assets are scheduled for Phase 8.
+- Docker, Cloud Build and Cloud Run assets were delivered in Phase 8.

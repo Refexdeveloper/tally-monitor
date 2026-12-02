@@ -18,17 +18,7 @@ const id = (req: Request) => req.params.id as string;
 
 jobsRouter.get('/summary', requirePermission('jobs.view'), async (req: Request, res: Response) => ok(res, await queue.queueSummary(req.auth!)));
 jobsRouter.get('/worker-status', requirePermission('jobs.view'), async (_req: Request, res: Response) => ok(res, await workerStatus()));
-jobsRouter.post('/bulk-approve', requirePermission('jobs.approve'), validate('body', queue.bulkApproveSchema), async (req: Request, res: Response) => {
-  const b = req.body as { jobIds: string[]; notes?: string };
-  ok(res, await queue.bulkApprove(req.auth!, b.jobIds, b.notes, req));
-});
 jobsRouter.get('/:id', requirePermission('jobs.view'), validate('params', uuidParam), async (req: Request, res: Response) => ok(res, await queue.getJob(req.auth!, id(req))));
-jobsRouter.post('/:id/approve', requirePermission('jobs.approve'), validate('params', uuidParam), validate('body', queue.approveSchema), async (req: Request, res: Response) =>
-  ok(res, await queue.approveJob(req.auth!, id(req), (req.body as { notes?: string | null }).notes, req)),
-);
-jobsRouter.post('/:id/reject', requirePermission('jobs.approve'), validate('params', uuidParam), validate('body', queue.reasonSchema), async (req: Request, res: Response) =>
-  ok(res, await queue.rejectJob(req.auth!, id(req), (req.body as { reason: string }).reason, req)),
-);
 jobsRouter.post('/:id/cancel', requirePermission('jobs.manage'), validate('params', uuidParam), validate('body', queue.reasonSchema), async (req: Request, res: Response) =>
   ok(res, await queue.cancelJob(req.auth!, id(req), (req.body as { reason: string }).reason, req)),
 );
@@ -36,7 +26,7 @@ jobsRouter.post('/:id/retry', requirePermission('jobs.manage'), validate('params
 jobsRouter.post('/:id/pause', requirePermission('jobs.manage'), validate('params', uuidParam), async (req: Request, res: Response) => ok(res, await queue.setPaused(req.auth!, id(req), true, req)));
 jobsRouter.post('/:id/resume', requirePermission('jobs.manage'), validate('params', uuidParam), async (req: Request, res: Response) => ok(res, await queue.setPaused(req.auth!, id(req), false, req)));
 jobsRouter.post('/:id/revalidate', requirePermission('jobs.manage'), validate('params', uuidParam), async (req: Request, res: Response) => ok(res, await queue.revalidateJob(req.auth!, id(req), req)));
-jobsRouter.post('/:id/reconcile', requirePermission('vouchers.post'), validate('params', uuidParam), validate('body', queue.reconcileSchema), async (req: Request, res: Response) =>
+jobsRouter.post('/:id/reconcile', requirePermission('jobs.manage'), validate('params', uuidParam), validate('body', queue.reconcileSchema), async (req: Request, res: Response) =>
   ok(res, await queue.reconcileJob(req.auth!, id(req), req.body, req)),
 );
 
