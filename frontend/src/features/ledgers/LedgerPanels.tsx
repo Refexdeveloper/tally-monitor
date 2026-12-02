@@ -151,26 +151,66 @@ export function LedgersTable({ companyId }: { companyId: string }) {
 
 function LedgerAutocomplete({ companyId, value, onChange, error }: { companyId: string; value: string; onChange: (v: string) => void; error?: string }) {
   const [input, setInput] = useState(value);
-  const q = useQuery({ queryKey: ['ledgers', companyId, 'ac', input], queryFn: () => ledgersApi.list({ companyId, search: input, pageSize: 30, sort: 'name', order: 'asc' }), placeholderData: (p) => p });
-  const options = q.data?.items.map((l) => l.name) ?? [];
-  const exists = options.some((o) => o.toLowerCase() === value.trim().toLowerCase());
+  const q = useQuery({ queryKey: ['ledgers', companyId, 'ac', input], queryFn: () => ledgersApi.list({ companyId, search: input, pageSize: 100, sort: 'name', order: 'asc' }) });
+  const items = q.data?.items ?? [];
+  const options = items.map((l) => l.name);
+  const groups = new Map(items.map((l) => [l.name, l.parentGroup]));
+  const exact = items.some((l) => l.name.toLowerCase() === value.trim().toLowerCase());
+  const noneSynced = !input.trim() && q.data?.meta.total === 0;
+  const choose = (next: string) => {
+    setInput(next);
+    onChange(next);
+  };
   return (
     <Autocomplete
       freeSolo
+      openOnFocus
+      disablePortal
       options={options}
+      filterOptions={(opts) => opts}
+      loading={q.isFetching}
       value={value}
       inputValue={input}
-      onInputChange={(_, v) => {
-        setInput(v);
-        onChange(v);
+      onInputChange={(_, next, reason) => {
+        if (reason === 'input' || reason === 'clear') choose(next);
+        else if (reason === 'reset') setInput(next);
       }}
-      onChange={(_, v) => onChange(v ?? '')}
+      onChange={(_, next) => choose(next ?? '')}
+      noOptionsText={q.isError ? 'Could not load ledgers' : noneSynced ? 'No ledgers synced for this company yet' : 'No matching ledger'}
+      renderOption={(props, option) => {
+        const { key, ...rest } = props;
+        const group = groups.get(option);
+        return (
+          <li key={key} {...rest}>
+            <Stack spacing={0}>
+              <span>{option}</span>
+              {group ? (
+                <Typography variant="caption" color="text.secondary">
+                  {group}
+                </Typography>
+              ) : null}
+            </Stack>
+          </li>
+        );
+      }}
+      slotProps={{ popper: { sx: { zIndex: (theme) => theme.zIndex.modal + 1 } }, listbox: { sx: { maxHeight: 280 } } }}
       renderInput={(p) => (
         <TextField
           {...p}
           label="Tally ledger"
-          error={!!error}
-          helperText={error ?? (value.trim() && !exists && !q.isFetching ? 'Not found among this company’s ledgers; validation will raise a master creation request.' : 'Pick an existing Tally ledger')}
+          error={!!error || q.isError}
+          helperText={
+            error ??
+            (q.isError
+              ? 'The ledger list could not be loaded. Try again.'
+              : noneSynced
+                ? 'Import the Tally ledger list, or wait for the Bridge Agent to sync this company.'
+                : value.trim() && !exact && !q.isFetching && q.data?.meta.total === 0
+                  ? 'Not found among this company’s ledgers. You can still save it; the agent can create it in Tally.'
+                  : q.data && q.data.meta.total > options.length
+                    ? `Showing ${options.length} of ${formatNumber(q.data.meta.total)}. Type to narrow the list.`
+                    : 'Type to search, or pick a ledger from Tally')
+          }
         />
       )}
     />
@@ -192,9 +232,9 @@ export function MappingDialog({ companyId, mapping, preset, onClose }: { company
     { success: mapping ? 'Mapping updated' : 'Mapping created', invalidate: INVALIDATE, onSuccess: onClose },
   );
   return (
-    <Dialog open onClose={onClose} maxWidth="sm" fullWidth>
+    <Dialog open onClose={onClose} maxWidth="sm" fullWidth slotProps={{ paper: { sx: { overflow: 'visible' } } }}>
       <DialogHeader title={mapping ? 'Edit ledger mapping' : 'Map category to ledger'} subtitle="Mappings are company-specific. An application-specific mapping overrides the company-wide one." onClose={onClose} />
-      <DialogContent>
+      <DialogContent sx={{ overflow: 'visible' }}>
         <Stack spacing={2.5} sx={{ pt: 1 }}>
           <TextField label="Source expense category" value={category} onChange={(e) => setCategory(e.target.value)} helperText="Exactly as it arrives in the payload, e.g. Food Claim" autoFocus={!preset} />
           <LedgerAutocomplete companyId={companyId} value={ledger} onChange={setLedger} />
