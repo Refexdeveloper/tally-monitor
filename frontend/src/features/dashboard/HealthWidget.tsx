@@ -70,28 +70,39 @@ export function HealthWidget({ data, loading, error, onRefresh, refreshing }: { 
             status={data.database.status}
             detail={data.database.status === 'UP' ? `Responding in ${data.database.latencyMs} ms` : (data.database.error ?? 'Not reachable')}
           />
-          <Row
-            icon={Bot}
-            label="Tally Bridge Agent"
-            status={data.agents.status}
-            detail={
-              data.agents.items.length === 0
-                ? 'No agent registered yet'
-                : data.agents.items.map((a) => `${a.name}: ${a.lastHeartbeatAt ? `heartbeat ${timeAgo(a.lastHeartbeatAt)}` : 'never connected'}`).join(' · ')
-            }
-          />
-          <Row
-            icon={Server}
-            label="TallyPrime"
-            status={data.tally.status}
-            detail={
-              data.tally.items.length === 0
-                ? 'No Tally server configured'
-                : data.tally.items
-                    .map((s) => `${s.name}${s.release ? ` (${s.release})` : ''}: ${s.lastHealthCheckAt ? `checked ${timeAgo(s.lastHealthCheckAt)}` : 'awaiting first agent check'}`)
-                    .join(' · ')
-            }
-          />
+          {data.agents.items.length === 0 ? (
+            <Row icon={Bot} label="Tally Bridge Agent" status="NOT_CONFIGURED" detail="No agent registered yet" />
+          ) : (
+            data.agents.items.map((a) => (
+              <Row
+                key={a.uuid}
+                icon={Bot}
+                label={a.name}
+                status={a.status}
+                detail={[a.hostname, a.lastHeartbeatAt ? `heartbeat ${timeAgo(a.lastHeartbeatAt)}` : 'never connected'].filter(Boolean).join(' · ')}
+              />
+            ))
+          )}
+          {data.tally.items.length === 0 ? (
+            <Row icon={Server} label="TallyPrime" status="NOT_CONFIGURED" detail="No Tally server configured" />
+          ) : (
+            data.tally.items.map((s) => (
+              <Row
+                key={s.uuid}
+                icon={Server}
+                label={s.name}
+                status={s.status}
+                detail={[
+                  s.endpoint,
+                  s.release ? `TallyPrime ${s.release}` : null,
+                  s.lastHealthCheckAt ? `checked ${timeAgo(s.lastHealthCheckAt)}` : 'awaiting first agent check',
+                  s.status === 'DOWN' && s.lastError ? s.lastError : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              />
+            ))
+          )}
           <Row icon={History} label="Last successful sync" detail={data.lastSuccessfulSync ? `Voucher verified ${timeAgo(data.lastSuccessfulSync)}` : 'No verified postings yet'} />
           <Row
             icon={TriangleAlert}
